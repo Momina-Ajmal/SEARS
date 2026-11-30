@@ -1,0 +1,35 @@
+from fastapi import FastAPI
+from database import get_connection
+
+# Create the SEARS application
+app = FastAPI(
+    title="SEARS - Smart Emergency Ambulance Response System",
+    description="Backend API for the SEARS academic project",
+    version="1.0.0"
+)
+
+# Test route
+@app.get("/")
+def home():
+    return {
+        "message": "Welcome to SEARS!",
+        "status": "Backend is running successfully"
+    }
+
+# Health-check route
+@app.get("/health")
+def health_check():
+    return {
+        "status": "OK",
+        "project": "SEARS"
+    }
+
+# Database test route
+@app.get("/db-test")
+def db_test():
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT DB_NAME()")
+    db_name = cursor.fetchone()[0]
+    conn.close()
+    return {"status": "Connected", "database": db_name}
