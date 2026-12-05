@@ -1,8 +1,12 @@
+import os
 import pyodbc
+from dotenv import load_dotenv
 
-DRIVER = "ODBC Driver 18 for SQL Server"
-SERVER = "DESKTOP-RMJFI13"
-DATABASE = "SEARS_DB"
+load_dotenv()
+
+DRIVER = os.getenv("DB_DRIVER", "ODBC Driver 18 for SQL Server")
+SERVER = os.getenv("DB_SERVER")
+DATABASE = os.getenv("DB_NAME", "SEARS_DB")
 
 CONNECTION_STRING = (
     f"DRIVER={{{DRIVER}}};"
