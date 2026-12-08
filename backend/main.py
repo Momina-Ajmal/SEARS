@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from database import get_connection
 from routes.auth import router as auth_router
 from routes.admin import router as admin_router
-
+from routes import drivers
 # Create the SEARS application
 app = FastAPI(
     title="SEARS - Smart Emergency Ambulance Response System",
@@ -11,6 +11,7 @@ app = FastAPI(
 )
 app.include_router(auth_router)
 app.include_router(admin_router)
+app.include_router(drivers.router)
 # Test route
 @app.get("/")
 def home():
