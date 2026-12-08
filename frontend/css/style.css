@@ -1,0 +1,136 @@
+/* frontend/css/style.css
+   Shared styles for signup, login and the role pages. */
+
+/* Reset: remove default browser spacing so pages look the same everywhere */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: #f1f5f9;
+    /* light grey-blue page background */
+    color: #1e293b;
+    min-height: 100vh;
+    display: flex;
+    /* used to center the card on screen */
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+/* The white box that holds each form */
+.card {
+    background: #ffffff;
+    width: 100%;
+    max-width: 420px;
+    padding: 32px;
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.card h1 {
+    font-size: 24px;
+    margin-bottom: 4px;
+    color: #b91c1c;
+    /* emergency red */
+}
+
+.card .subtitle {
+    color: #64748b;
+    margin-bottom: 24px;
+    font-size: 14px;
+}
+
+/* One label + input pair */
+.form-group {
+    margin-bottom: 16px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 14px;
+    font-weight: bold;
+    margin-bottom: 6px;
+}
+
+.form-group input,
+.form-group select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 15px;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    outline: none;
+    border-color: #b91c1c;
+}
+
+/* Small red text shown under a field when it is invalid */
+.field-error {
+    color: #b91c1c;
+    font-size: 12px;
+    margin-top: 4px;
+    min-height: 14px;
+}
+
+/* Main button */
+.btn {
+    width: 100%;
+    padding: 12px;
+    background: #b91c1c;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.btn:hover {
+    background: #991b1b;
+}
+
+.btn:disabled {
+    background: #94a3b8;
+    /* grey while waiting for the server */
+    cursor: not-allowed;
+}
+
+/* Message box at the top of the form (server errors or success) */
+.message {
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    display: none;
+    /* hidden until JavaScript shows it */
+}
+
+.message.error {
+    display: block;
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.message.success {
+    display: block;
+    background: #dcfce7;
+    color: #166534;
+}
+
+/* "Already have an account?" link line */
+.switch-link {
+    text-align: center;
+    margin-top: 16px;
+    font-size: 14px;
+}
+
+.switch-link a {
+    color: #b91c1c;
+}
