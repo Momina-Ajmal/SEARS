@@ -93,3 +93,60 @@ def list_ambulances(user=Depends(require_role("admin", "dispatcher"))):
         return ambulances
     finally:
         conn.close()
+
+class AssignDriver(BaseModel):
+    driver_id: int = Field(gt=0)
+
+
+@router.patch("/{ambulance_id}/assign-driver")
+def assign_driver(
+    ambulance_id: int,
+    data: AssignDriver,
+    user=Depends(require_role("admin")),
+):
+    """Admin links a driver profile to an ambulance."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+
+        cursor.execute(
+            "SELECT ambulance_id FROM dbo.ambulances WHERE ambulance_id = ?",
+            ambulance_id,
+        )
+        if not cursor.fetchone():
+            raise HTTPException(status_code=404, detail="Ambulance not found")
+
+        cursor.execute(
+            "SELECT driver_id FROM dbo.drivers WHERE driver_id = ?",
+            data.driver_id,
+        )
+        if not cursor.fetchone():
+            raise HTTPException(status_code=404, detail="Driver not found")
+
+        # One driver can only be linked to one ambulance at a time
+        cursor.execute(
+            "SELECT ambulance_id FROM dbo.ambulances "
+            "WHERE driver_id = ? AND ambulance_id <> ?",
+            data.driver_id,
+            ambulance_id,
+        )
+        if cursor.fetchone():
+            raise HTTPException(
+                status_code=409,
+                detail="This driver is already assigned to another ambulance",
+            )
+
+        cursor.execute(
+            "UPDATE dbo.ambulances SET driver_id = ? WHERE ambulance_id = ?",
+            data.driver_id,
+            ambulance_id,
+        )
+        conn.commit()
+
+        return {
+            "message": "Driver assigned",
+            "ambulance_id": ambulance_id,
+            "driver_id": data.driver_id,
+        }
+    finally:
+        conn.close()
