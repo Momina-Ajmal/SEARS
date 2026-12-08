@@ -8,7 +8,9 @@ from services.dependencies import require_role
 
 router = APIRouter(prefix="/api/ambulances", tags=["Ambulances"])
 
-
+def _to_float(value):
+    # DECIMAL columns come back as Decimal objects, JSON needs plain numbers
+    return float(value) if value is not None else None
 class AmbulanceCreate(BaseModel):
     plate_number: str = Field(min_length=3, max_length=20)
     model: Optional[str] = Field(default=None, max_length=50)
@@ -47,5 +49,47 @@ def create_ambulance(data: AmbulanceCreate, user=Depends(require_role("admin")))
         conn.commit()
 
         return {"message": "Ambulance added", "ambulance_id": new_id}
+    finally:
+        conn.close()
+
+@router.get("/")
+def list_ambulances(user=Depends(require_role("admin", "dispatcher"))):
+    """List all ambulances with their status, driver and last known location."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+
+        # LEFT JOIN so ambulances without a driver are still listed
+        cursor.execute(
+            """
+            SELECT a.ambulance_id, a.plate_number, a.model, a.status,
+                   a.driver_id, u.first_name, u.last_name,
+                   a.current_lat, a.current_lng, a.updated_at
+            FROM dbo.ambulances a
+            LEFT JOIN dbo.drivers d ON d.driver_id = a.driver_id
+            LEFT JOIN dbo.users u ON u.user_id = d.user_id
+            ORDER BY a.ambulance_id
+            """
+        )
+
+        ambulances = []
+        for row in cursor.fetchall():
+            driver_name = None
+            if row.driver_id is not None:
+                driver_name = f"{row.first_name} {row.last_name}"
+
+            ambulances.append({
+                "ambulance_id": row.ambulance_id,
+                "plate_number": row.plate_number,
+                "model": row.model,
+                "status": row.status,
+                "driver_id": row.driver_id,
+                "driver_name": driver_name,
+                "current_lat": _to_float(row.current_lat),
+                "current_lng": _to_float(row.current_lng),
+                "updated_at": row.updated_at,
+            })
+
+        return ambulances
     finally:
         conn.close()
