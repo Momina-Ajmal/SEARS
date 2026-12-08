@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -150,3 +150,55 @@ def assign_driver(
         }
     finally:
         conn.close()
+
+class StatusUpdate(BaseModel):
+    status: Literal["available", "busy", "offline"]
+
+
+@router.patch("/{ambulance_id}/status")
+def update_status(
+    ambulance_id: int,
+    data: StatusUpdate,
+    user=Depends(require_role("admin", "driver")),
+):
+    """Change an ambulance's status. Drivers can only change their own ambulance."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+
+        cursor.execute(
+            "SELECT driver_id FROM dbo.ambulances WHERE ambulance_id = ?",
+            ambulance_id,
+        )
+        ambulance = cursor.fetchone()
+        if not ambulance:
+            raise HTTPException(status_code=404, detail="Ambulance not found")
+
+        if user["role"] == "driver":
+            # Use the id from the token, never anything sent by the browser
+            cursor.execute(
+                "SELECT driver_id FROM dbo.drivers WHERE user_id = ?",
+                user["user_id"],
+            )
+            driver = cursor.fetchone()
+            if not driver or driver.driver_id != ambulance.driver_id:
+                raise HTTPException(
+                    status_code=403,
+                    detail="You can only change the status of your own ambulance",
+                )
+
+        cursor.execute(
+            "UPDATE dbo.ambulances SET status = ? WHERE ambulance_id = ?",
+            data.status,
+            ambulance_id,
+        )
+        conn.commit()
+
+        return {
+            "message": "Status updated",
+            "ambulance_id": ambulance_id,
+            "status": data.status,
+        }
+    finally:
+        conn.close()
+
