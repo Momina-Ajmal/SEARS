@@ -206,6 +206,56 @@ def astar(graph, start, goal):
     path.reverse()
     return distance[goal], path
 
+def nearest_node(graph, lat, lng):
+    """Return the id of the graph node closest to a GPS point (straight line).
+
+    The database stores ambulances and emergencies as latitude/longitude, but
+    Dijkstra works on graph nodes. This converts a GPS point to a node.
+    Returns None if the graph has no nodes.
+    """
+    best_node = None
+    best_km = None
+    for node_id in graph.nodes():
+        node_lat, node_lng = graph.get_coords(node_id)
+        km = haversine_km(lat, lng, node_lat, node_lng)
+        if best_km is None or km < best_km:
+            best_node, best_km = node_id, km
+    return best_node
+
+
+def find_nearest_ambulance(graph, emergency_node, ambulances):
+    """Pick the AVAILABLE ambulance with the shortest ROAD distance to the emergency.
+
+    ambulances: list of dicts, for example
+        {"ambulance_id": 1, "node": "GPO", "status": "available"}
+    (The routing module builds this list from the database. This function
+    itself never touches the database.)
+
+    Returns {"ambulance_id": ..., "distance": km, "path": [nodes]}
+    or None if no available ambulance can reach the emergency.
+    """
+    best = None
+    best_distance = None
+    for ambulance in ambulances:
+        # Only available ambulances can be sent.
+        if ambulance.get("status") != "available":
+            continue
+
+        # The ambulance DRIVES FROM its own node TO the emergency, so that
+        # is the direction used (this matters for one-way roads).
+        distance, path = dijkstra(graph, ambulance.get("node"), emergency_node)
+        if distance is None:              # cannot reach the emergency
+            continue
+
+        if best is None or distance < best_distance:
+            best_distance = distance
+            best = {
+                "ambulance_id": ambulance.get("ambulance_id"),
+                "distance": round(distance, 2),   # round away float noise
+                "path": path,
+            }
+    return best
+
 # ======================================================================
 # Test block.  Run from the backend folder:
 #     python -m algorithms.dijkstra
@@ -279,3 +329,27 @@ if __name__ == "__main__":
     _check("A* matches Dijkstra on every pair", mismatches == 0)
     _check("A* unreachable -> (None, [])", astar(g, "LIBERTY", "ISLAND") == (None, []))
     _check("A* unknown node -> (None, [])", astar(g, "NOWHERE", "UET") == (None, []))
+    
+    
+    print("\n=== Test 8: nearest available ambulance ===")
+    fleet = [
+        {"ambulance_id": 1, "node": "MODEL",  "status": "available"},
+        {"ambulance_id": 2, "node": "JAIL",   "status": "busy"},        # closest, but busy
+        {"ambulance_id": 3, "node": "GPO",    "status": "available"},
+        {"ambulance_id": 4, "node": "ISLAND", "status": "available"},   # no road to the city
+    ]
+    best = find_nearest_ambulance(g, "SHADMAN", fleet)
+    print("  Emergency at SHADMAN ->", best)
+    _check("ambulance 3 is chosen", best["ambulance_id"] == 3)
+    _check("distance is 4.6 km (one-way road respected)", round(best["distance"], 1) == 4.6)
+    _check("busy ambulance is ignored", best["ambulance_id"] != 2)
+
+    offline_fleet = [{"ambulance_id": 5, "node": "GPO", "status": "offline"}]
+    _check("no available ambulance -> None", find_nearest_ambulance(g, "SHADMAN", offline_fleet) is None)
+    _check("empty fleet -> None", find_nearest_ambulance(g, "SHADMAN", []) is None)
+
+    print("\n=== Test 9: GPS point to nearest node ===")
+    print("  (31.5781, 74.3558) ->", nearest_node(g, 31.5781, 74.3558))
+    print("  (31.5125, 74.3425) ->", nearest_node(g, 31.5125, 74.3425))
+    _check("point near UET gives UET", nearest_node(g, 31.5781, 74.3558) == "UET")
+    _check("point near Liberty gives LIBERTY", nearest_node(g, 31.5125, 74.3425) == "LIBERTY")
