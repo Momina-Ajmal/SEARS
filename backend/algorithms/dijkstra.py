@@ -21,7 +21,7 @@ Usage from other modules (routing, dispatch):
     distance, path = dijkstra(graph, "LIBERTY", "UET")
     # distance = total km (float) or None;  path = list of node ids or []
 """
-
+from algorithms.graph import haversine_km
 
 class MinHeap:
     """Array-based binary MIN-heap. The smallest priority is always at index 0.
@@ -147,6 +147,64 @@ def dijkstra(graph, start, goal):
 
     return distance[goal], path
 
+def astar(graph, start, goal):
+    """A* shortest path: Dijkstra plus a GUESS of the remaining distance.
+
+    Each node is ranked by   f = g + h
+        g = real distance from start to this node (known)
+        h = straight-line (haversine) distance from this node to the goal (guess)
+    Nodes that point towards the goal get a smaller f, so A* usually looks at
+    fewer nodes than Dijkstra.
+
+    The answer is still the shortest route, because a straight line is never
+    longer than a real road (the guess never over-estimates).
+
+    Returns the same as dijkstra(): (total_distance, path) or (None, []).
+    """
+    if not graph.has_node(start) or not graph.has_node(goal):
+        return None, []
+    if start == goal:
+        return 0, [start]
+
+    goal_lat, goal_lng = graph.get_coords(goal)
+
+    def guess(node):
+        """h: straight-line km from node to the goal."""
+        lat, lng = graph.get_coords(node)
+        return haversine_km(lat, lng, goal_lat, goal_lng)
+
+    distance = {start: 0}      # g values: real distance from start
+    previous = {}
+    visited = set()
+    heap = MinHeap()
+    heap.push(guess(start), start)           # priority = g + h = 0 + h
+
+    while not heap.is_empty():
+        _priority, current = heap.pop()
+        if current in visited:               # old, out-of-date entry
+            continue
+        visited.add(current)
+
+        if current == goal:
+            break
+
+        for neighbor, weight in graph.neighbors(current):
+            if neighbor in visited:
+                continue
+            new_dist = distance[current] + weight
+            if neighbor not in distance or new_dist < distance[neighbor]:
+                distance[neighbor] = new_dist
+                previous[neighbor] = current
+                heap.push(new_dist + guess(neighbor), neighbor)
+
+    if goal not in visited:
+        return None, []
+
+    path = [goal]
+    while path[-1] != start:
+        path.append(previous[path[-1]])
+    path.reverse()
+    return distance[goal], path
 
 # ======================================================================
 # Test block.  Run from the backend folder:
@@ -200,3 +258,24 @@ if __name__ == "__main__":
     _check("unknown start -> (None, [])", dijkstra(g, "NOWHERE", "UET") == (None, []))
     _check("unknown goal  -> (None, [])", dijkstra(g, "UET", "NOWHERE") == (None, []))
     _check("start == goal -> (0, [node])", dijkstra(g, "GPO", "GPO") == (0, ["GPO"]))
+    
+    
+    print("\n=== Test 7: A* gives the same answer as Dijkstra ===")
+    d, p = astar(g, "LIBERTY", "UET")
+    print("  A* LIBERTY -> UET:", round(d, 1), "km via", " -> ".join(p))
+    _check("A* distance is 11.7", round(d, 1) == 11.7)
+
+    def round_or_none(value):          # keeps None as None
+        return None if value is None else round(value, 6)
+
+    mismatches = 0
+    pairs = 0
+    for a in g.nodes():
+        for b in g.nodes():
+            pairs += 1
+            if round_or_none(dijkstra(g, a, b)[0]) != round_or_none(astar(g, a, b)[0]):
+                mismatches += 1
+    print(f"  Compared {pairs} start/goal pairs, mismatches: {mismatches}")
+    _check("A* matches Dijkstra on every pair", mismatches == 0)
+    _check("A* unreachable -> (None, [])", astar(g, "LIBERTY", "ISLAND") == (None, []))
+    _check("A* unknown node -> (None, [])", astar(g, "NOWHERE", "UET") == (None, []))
