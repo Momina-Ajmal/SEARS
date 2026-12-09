@@ -13,7 +13,7 @@ Other modules (dijkstra.py, ambulance routing, dispatch) import it like this:
 
     from algorithms.graph import Graph, build_sample_graph
 """
-
+import math
 
 class Graph:
     """Road network stored as an adjacency list.
@@ -127,6 +127,23 @@ class Graph:
     def _is_number(value):
         """True for int/float (but not True/False)."""
         return isinstance(value, (int, float)) and not isinstance(value, bool)
+    
+    
+def haversine_km(lat1, lng1, lat2, lng2):
+    """Straight-line ("as the crow flies") distance in km between two GPS points.
+
+    Uses the haversine formula. 6371 km is the average radius of the Earth.
+    A* uses this as its guess ("heuristic") of the remaining distance.
+    """
+    earth_radius_km = 6371.0
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    d_phi = math.radians(lat2 - lat1)
+    d_lambda = math.radians(lng2 - lng1)
+
+    a = (math.sin(d_phi / 2) ** 2
+         + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2) ** 2)
+    return 2 * earth_radius_km * math.asin(math.sqrt(a))
 
 
 # ======================================================================
@@ -232,3 +249,13 @@ if __name__ == "__main__":
     print("\n=== Test 5: re-adding a road updates the weight (no duplicate) ===")
     g.add_edge("LIBERTY", "KALMA", 2.0)
     print("LIBERTY neighbors:", g.neighbors("LIBERTY"))
+    
+    print("\n=== Test 6: haversine straight-line distance ===")
+    lat1, lng1 = g.get_coords("LIBERTY")
+    lat2, lng2 = g.get_coords("KALMA")
+    straight = haversine_km(lat1, lng1, lat2, lng2)
+    print("  LIBERTY to KALMA straight line:", round(straight, 2), "km")
+    print("  Same point:", haversine_km(lat1, lng1, lat1, lng1), "km")
+    print("  PASS  about 1.44 km" if abs(straight - 1.44) < 0.01 else "  FAIL  wrong distance")
+    print("  PASS  symmetric" if abs(straight - haversine_km(lat2, lng2, lat1, lng1)) < 1e-9
+          else "  FAIL  not symmetric")
