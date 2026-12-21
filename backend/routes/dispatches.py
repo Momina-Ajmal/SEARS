@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 
+from typing import Literal
+from pydantic import BaseModel
 from algorithms.priority_queue import EmergencyPriorityQueue
 from database import get_connection
 from services.dependencies import require_role

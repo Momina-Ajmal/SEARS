@@ -12,15 +12,10 @@ app = FastAPI(
     description="Backend API for the SEARS academic project",
     version="1.0.0"
 )
-
 app.include_router(auth_router)
-
 app.include_router(admin_router)
 app.include_router(dispatches_router)
-
 app.include_router(emergencies_router)
-
-
 # Test route
 @app.get("/")
 def home():
