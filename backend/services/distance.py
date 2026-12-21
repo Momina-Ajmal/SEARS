@@ -1,27 +1,49 @@
-import math
+from algorithms.dijkstra import dijkstra
+from algorithms.graph import build_sample_graph, haversine_km
 
-EARTH_RADIUS_KM = 6371.0
+# The road network is built once, when the backend starts.
+_graph = build_sample_graph()
+
+# A GPS point farther than this from every road node is treated as off the map.
+MAX_SNAP_KM = 15.0
 
 
-def haversine_km(lat1, lng1, lat2, lng2):
-    """Straight-line distance between two GPS points, in kilometres."""
-    phi1 = math.radians(lat1)
-    phi2 = math.radians(lat2)
-    d_phi = math.radians(lat2 - lat1)
-    d_lambda = math.radians(lng2 - lng1)
-
-    a = (math.sin(d_phi / 2) ** 2
-         + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2) ** 2)
-    return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(a))
+def _snap_to_road_node(lat, lng):
+    """
+    Find the nearest graph node that actually has roads.
+    Returns (node_id, straight_line_gap_km).
+    Nodes with no roads (like ISLAND in the sample map) are skipped.
+    """
+    best_node = None
+    best_km = None
+    for node_id in _graph.nodes():
+        if not _graph.neighbors(node_id):
+            continue
+        node_lat, node_lng = _graph.get_coords(node_id)
+        km = haversine_km(lat, lng, node_lat, node_lng)
+        if best_km is None or km < best_km:
+            best_node, best_km = node_id, km
+    return best_node, best_km
 
 
 def get_distance_km(lat1, lng1, lat2, lng2):
     """
-    The ONE function dispatching uses to measure distance.
-    Today: straight-line (haversine).
-    Later: replace the body with a Dijkstra / road-network call.
+    Road distance in km from point 1 (the ambulance) to point 2 (the emergency).
+    Returns None if no route exists, so dispatching skips that ambulance.
     """
-    return haversine_km(lat1, lng1, lat2, lng2)
+    start, start_gap = _snap_to_road_node(lat1, lng1)
+    goal, goal_gap = _snap_to_road_node(lat2, lng2)
+
+    if start is None or goal is None:
+        return None
+    if start_gap > MAX_SNAP_KM or goal_gap > MAX_SNAP_KM:
+        return None
+
+    road_km, _path = dijkstra(_graph, start, goal)
+    if road_km is None:
+        return None
+
+    return road_km + start_gap + goal_gap
 
 
 def estimate_eta_minutes(distance_km, speed_kmh=40):

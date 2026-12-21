@@ -1,21 +1,22 @@
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
 from database import get_connection
 from routes.auth import router as auth_router
 from routes.admin import router as admin_router
 from routes.dispatches import router as dispatches_router
 from routes.emergencies import router as emergencies_router
-
-
 from routes import drivers
 from routes import ambulances
 from routes.tracking import router as tracking_router
+
 # Create the SEARS application
 app = FastAPI(
     title="SEARS - Smart Emergency Ambulance Response System",
     description="Backend API for the SEARS academic project",
     version="1.0.0"
 )
+
 # Allow our frontend (VS Code Live Server) to call this backend.
 app.add_middleware(
     CORSMiddleware,
@@ -24,6 +25,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Routers
 app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(dispatches_router)
@@ -31,6 +34,8 @@ app.include_router(emergencies_router)
 app.include_router(drivers.router)
 app.include_router(ambulances.router)
 app.include_router(tracking_router)
+
+
 # Test route
 @app.get("/")
 def home():
@@ -39,6 +44,7 @@ def home():
         "status": "Backend is running successfully"
     }
 
+
 # Health-check route
 @app.get("/health")
 def health_check():
@@ -46,6 +52,7 @@ def health_check():
         "status": "OK",
         "project": "SEARS"
     }
+
 
 # Database test route
 @app.get("/db-test")
