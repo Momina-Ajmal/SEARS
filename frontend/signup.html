@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SEARS - Sign Up</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <div class="card">
+        <h1>SEARS</h1>
+        <p class="subtitle">Create your account</p>
+
+        <!-- Server errors / success messages appear here (hidden at first) -->
+        <div id="message" class="message"></div>
+
+        <form id="signupForm" novalidate>
+
+            <div class="form-group">
+                <label for="first_name">First name</label>
+                <input type="text" id="first_name" maxlength="50">
+                <div class="field-error" id="err_first_name"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="last_name">Last name</label>
+                <input type="text" id="last_name" maxlength="50">
+                <div class="field-error" id="err_last_name"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" maxlength="255">
+                <div class="field-error" id="err_email"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="phone_number">Phone number</label>
+                <input type="tel" id="phone_number" maxlength="20">
+                <div class="field-error" id="err_phone_number"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" maxlength="50">
+                <div class="field-error" id="err_username"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password">
+                <div class="field-error" id="err_password"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="role">I am a</label>
+                <select id="role">
+                    <option value="citizen">Citizen</option>
+                    <option value="driver">Ambulance Driver</option>
+                    <option value="dispatcher">Dispatcher</option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn" id="submitBtn">Sign up</button>
+        </form>
+
+        <p class="switch-link">Already have an account? <a href="login.html">Log in</a></p>
+    </div>
+
+    <!-- Order matters: api.js first, because signup.js uses it -->
+    <script src="js/api.js"></script>
+    <script src="js/signup.js"></script>
+</body>
+
+</html>
