@@ -1,22 +1,159 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SEARS - Citizen</title>
-    <link rel="stylesheet" href="css/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEARS Citizen</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
 </head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h2>Report an emergency</h2>
+    <p class="sub">Click the map to mark where the ambulance should go, or use your current location.</p>
+    <div id="msg" class="msg"></div>
+    <div id="map" class="map"></div>
 
-<body data-role="citizen">
-    <div class="card">
-        <h1>SEARS</h1>
-        <span class="role-badge">Citizen</span>
-        <p class="welcome">Welcome, <strong id="userName"></strong>!</p>
-        <p class="placeholder-note">Emergency reporting will be added here later.</p>
-        <button class="btn" id="logoutBtn">Log out</button>
+    <form id="f">
+      <div class="row">
+        <div><label for="lat">Latitude</label><input id="lat" readonly placeholder="Click the map"></div>
+        <div><label for="lng">Longitude</label><input id="lng" readonly placeholder="Click the map"></div>
+        <button type="button" id="gps" class="b2" style="align-self:flex-end">Use my location</button>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="type">What happened</label>
+          <select id="type">
+            <option>Heart attack</option>
+            <option>Breathing problem</option>
+            <option>Road accident</option>
+            <option>Serious injury</option>
+            <option>Stroke</option>
+            <option>Burns</option>
+            <option>Other medical emergency</option>
+          </select>
+        </div>
+        <div>
+          <label for="severity">How serious is it</label>
+          <select id="severity">
+            <option value="5">5 - Life threatening</option>
+            <option value="4">4 - Very serious</option>
+            <option value="3" selected>3 - Serious</option>
+            <option value="2">2 - Minor</option>
+            <option value="1">1 - Not urgent</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="address">Address or landmark</label>
+      <input id="address" maxlength="255" placeholder="Street, area, nearby landmark">
+
+      <label for="desc">Details for the crew</label>
+      <textarea id="desc" rows="3" maxlength="500" placeholder="Number of patients, age, symptoms"></textarea>
+
+      <p><button id="go">Request an ambulance</button></p>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>My emergencies</h2>
+    <p class="sub">This list refreshes every 10 seconds.</p>
+    <div id="msg2" class="msg"></div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th>Type</th><th>Severity</th><th>Status</th><th>Address</th><th>Reported</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
     </div>
-    <script src="js/dashboard.js"></script>
-</body>
+  </div>
+</div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/api.js"></script>
+<script>
+requireRole("citizen");
+mountHeader("Citizen");
+
+const map = makeMap("map");
+let pin = null;
+
+function setPoint(lat, lng) {
+  document.getElementById("lat").value = lat.toFixed(6);
+  document.getElementById("lng").value = lng.toFixed(6);
+  if (pin) pin.setLatLng([lat, lng]); else pin = L.marker([lat, lng]).addTo(map);
+}
+map.on("click", (e) => setPoint(e.latlng.lat, e.latlng.lng));
+
+document.getElementById("gps").onclick = () => {
+  if (!navigator.geolocation) return flash("msg", "This browser cannot read your location. Click the map instead.", false);
+  navigator.geolocation.getCurrentPosition(
+    (p) => { setPoint(p.coords.latitude, p.coords.longitude); map.setView([p.coords.latitude, p.coords.longitude], 15); },
+    () => flash("msg", "Location was blocked. Click the map to choose the spot.", false)
+  );
+};
+
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  clearFlash("msg");
+  const lat = parseFloat(document.getElementById("lat").value);
+  const lng = parseFloat(document.getElementById("lng").value);
+  if (isNaN(lat) || isNaN(lng)) return flash("msg", "Click the map to choose the emergency location first.", false);
+
+  const go = document.getElementById("go");
+  go.disabled = true;
+  try {
+    const d = await api("/api/emergencies/", "POST", {
+      emergency_type: document.getElementById("type").value,
+      description: document.getElementById("desc").value.trim() || null,
+      severity: parseInt(document.getElementById("severity").value, 10),
+      latitude: lat,
+      longitude: lng,
+      address: document.getElementById("address").value.trim() || null,
+    });
+    flash("msg", "Emergency #" + d.emergency_id + " reported. A dispatcher will assign an ambulance.", true);
+    document.getElementById("desc").value = "";
+    load();
+  } catch (err) {
+    flash("msg", err.message, false);
+  }
+  go.disabled = false;
+});
+
+async function load() {
+  try {
+    const list = await api("/api/emergencies/my");
+    document.getElementById("rows").innerHTML = list.length
+      ? list.map((r) => `<tr>
+          <td>${r.emergency_id}</td>
+          <td>${esc(r.emergency_type)}</td>
+          <td>${badge(r.severity, "s" + r.severity)}</td>
+          <td>${badge(r.status.replace("_", " "), r.status)}</td>
+          <td>${esc(r.address || "")}</td>
+          <td>${fmtTime(r.created_at)}</td>
+          <td>${r.status === "pending" ? `<button class="sm b2" data-cancel="${r.emergency_id}">Cancel</button>` : ""}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="7" class="empty">You have not reported any emergency yet.</td></tr>`;
+  } catch (err) {
+    flash("msg2", err.message, false);
+  }
+}
+
+document.getElementById("rows").addEventListener("click", async (e) => {
+  const id = e.target.dataset.cancel;
+  if (!id || !confirm("Cancel emergency #" + id + "?")) return;
+  try {
+    await api("/api/emergencies/" + id + "/cancel", "PATCH");
+    clearFlash("msg2");
+    load();
+  } catch (err) {
+    flash("msg2", err.message, false);
+  }
+});
+
+load();
+setInterval(load, 10000);
+</script>
+</body>
 </html>

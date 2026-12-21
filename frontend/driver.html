@@ -1,22 +1,118 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SEARS - Driver</title>
-    <link rel="stylesheet" href="css/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEARS Driver</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
 </head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h2>Your current job</h2>
+    <p class="sub">This refreshes every 10 seconds.</p>
+    <div id="msg" class="msg"></div>
+    <div id="job"><p class="empty">Loading...</p></div>
+    <div id="map" class="map" style="display:none"></div>
+  </div>
 
-<body data-role="driver">
-    <div class="card">
-        <h1>SEARS</h1>
-        <span class="role-badge">Ambulance Driver</span>
-        <p class="welcome">Welcome, <strong id="userName"></strong>!</p>
-        <p class="placeholder-note">Assigned emergencies and status updates will be added here later.</p>
-        <button class="btn" id="logoutBtn">Log out</button>
+  <div class="card">
+    <h2>Share your ambulance location</h2>
+    <p class="sub">Use GPS, or type coordinates to simulate a position.</p>
+    <div id="msg2" class="msg"></div>
+    <div class="row">
+      <div><label for="lat">Latitude</label><input id="lat" value="31.5204"></div>
+      <div><label for="lng">Longitude</label><input id="lng" value="74.3587"></div>
     </div>
-    <script src="js/dashboard.js"></script>
-</body>
+    <p class="row">
+      <button id="gps" class="b2">Use GPS</button>
+      <button id="send">Send location</button>
+    </p>
+  </div>
+</div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/api.js"></script>
+<script>
+requireRole("driver");
+mountHeader("Driver");
+
+let map = null, pin = null;
+
+async function load() {
+  try {
+    const d = await api("/api/dispatches/my-active");
+    const box = document.getElementById("job");
+    if (!d.active) {
+      box.innerHTML = `<p class="empty">No job right now. When a dispatcher assigns your ambulance, it appears here.</p>`;
+      document.getElementById("map").style.display = "none";
+      return;
+    }
+    const e = d.emergency;
+    let action = `<p class="muted">Arrived. The dispatcher will close this job.</p>`;
+    if (d.status === "assigned") action = `<button data-next="en_route">I am on my way</button>`;
+    if (d.status === "en_route") action = `<button class="good-btn" data-next="arrived">I have arrived</button>`;
+
+    box.innerHTML = `
+      <p><b>${esc(e.emergency_type)}</b> ${badge("severity " + e.severity, "s" + e.severity)} ${badge(d.status.replace("_", " "), d.status)}</p>
+      <p>${esc(e.address || "No address given")}</p>
+      <p class="muted">Ambulance ${esc(d.plate_number)}. Road distance ${d.distance_km == null ? "unknown" : d.distance_km + " km"},
+      about ${d.eta_minutes == null ? "unknown" : d.eta_minutes + " min"}.</p>
+      <p data-id="${d.dispatch_id}">${action}</p>`;
+
+    const mapEl = document.getElementById("map");
+    mapEl.style.display = "block";
+    if (!map) map = makeMap("map");
+    map.invalidateSize();
+    if (pin) pin.setLatLng([e.latitude, e.longitude]); else pin = L.marker([e.latitude, e.longitude]).addTo(map);
+    map.setView([e.latitude, e.longitude], 14);
+  } catch (err) {
+    flash("msg", err.message, false);
+  }
+}
+
+document.getElementById("job").addEventListener("click", async (e) => {
+  const next = e.target.dataset.next;
+  if (!next) return;
+  const id = e.target.closest("p").dataset.id;
+  e.target.disabled = true;
+  try {
+    await api("/api/dispatches/" + id + "/driver-status", "PATCH", { status: next });
+    clearFlash("msg");
+    load();
+  } catch (err) {
+    flash("msg", err.message, false);
+    e.target.disabled = false;
+  }
+});
+
+document.getElementById("gps").onclick = () => {
+  if (!navigator.geolocation) return flash("msg2", "This browser cannot read your location.", false);
+  navigator.geolocation.getCurrentPosition(
+    (p) => {
+      document.getElementById("lat").value = p.coords.latitude.toFixed(6);
+      document.getElementById("lng").value = p.coords.longitude.toFixed(6);
+    },
+    () => flash("msg2", "Location was blocked. Type the coordinates instead.", false)
+  );
+};
+
+document.getElementById("send").onclick = async () => {
+  clearFlash("msg2");
+  const latitude = parseFloat(document.getElementById("lat").value);
+  const longitude = parseFloat(document.getElementById("lng").value);
+  if (isNaN(latitude) || isNaN(longitude)) return flash("msg2", "Enter a valid latitude and longitude.", false);
+  try {
+    await api("/api/tracking/location", "POST", { latitude, longitude });
+    flash("msg2", "Location sent.", true);
+  } catch (err) {
+    flash("msg2", err.message, false);
+  }
+};
+
+load();
+setInterval(load, 10000);
+</script>
+</body>
 </html>

@@ -1,78 +1,70 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SEARS - Sign Up</title>
-    <link rel="stylesheet" href="css/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create a SEARS account</title>
+<link rel="stylesheet" href="css/style.css">
 </head>
-
 <body>
+<form id="f" class="auth card">
+  <h2>Create your account</h2>
+  <p class="sub">Drivers and dispatchers can log in after an administrator approves them.</p>
+  <div id="msg" class="msg"></div>
 
-    <div class="card">
-        <h1>SEARS</h1>
-        <p class="subtitle">Create your account</p>
+  <div class="row">
+    <div><label for="first">First name</label><input id="first" maxlength="50" required></div>
+    <div><label for="last">Last name</label><input id="last" maxlength="50" required></div>
+  </div>
 
-        <!-- Server errors / success messages appear here (hidden at first) -->
-        <div id="message" class="message"></div>
+  <label for="email">Email address</label>
+  <input id="email" type="email" autocomplete="email" required>
 
-        <form id="signupForm" novalidate>
+  <label for="phone">Phone number</label>
+  <input id="phone" type="tel" minlength="7" maxlength="20" required>
 
-            <div class="form-group">
-                <label for="first_name">First name</label>
-                <input type="text" id="first_name" maxlength="50">
-                <div class="field-error" id="err_first_name"></div>
-            </div>
+  <label for="username">Username (3 to 50 characters)</label>
+  <input id="username" minlength="3" maxlength="50" autocomplete="username" required>
 
-            <div class="form-group">
-                <label for="last_name">Last name</label>
-                <input type="text" id="last_name" maxlength="50">
-                <div class="field-error" id="err_last_name"></div>
-            </div>
+  <label for="password">Password (8 to 72 characters)</label>
+  <input id="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
 
-            <div class="form-group">
-                <label for="email">Email</label>
-                <input type="email" id="email" maxlength="255">
-                <div class="field-error" id="err_email"></div>
-            </div>
+  <label for="role">I am a</label>
+  <select id="role">
+    <option value="citizen">Citizen</option>
+    <option value="driver">Ambulance driver</option>
+    <option value="dispatcher">Dispatcher</option>
+  </select>
 
-            <div class="form-group">
-                <label for="phone_number">Phone number</label>
-                <input type="tel" id="phone_number" maxlength="20">
-                <div class="field-error" id="err_phone_number"></div>
-            </div>
+  <p><button id="go" style="width:100%">Create account</button></p>
+  <p class="muted">Already registered? <a href="login.html">Log in</a></p>
+</form>
 
-            <div class="form-group">
-                <label for="username">Username</label>
-                <input type="text" id="username" maxlength="50">
-                <div class="field-error" id="err_username"></div>
-            </div>
-
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password" id="password">
-                <div class="field-error" id="err_password"></div>
-            </div>
-
-            <div class="form-group">
-                <label for="role">I am a</label>
-                <select id="role">
-                    <option value="citizen">Citizen</option>
-                    <option value="driver">Ambulance Driver</option>
-                    <option value="dispatcher">Dispatcher</option>
-                </select>
-            </div>
-
-            <button type="submit" class="btn" id="submitBtn">Sign up</button>
-        </form>
-
-        <p class="switch-link">Already have an account? <a href="login.html">Log in</a></p>
-    </div>
-
-    <!-- Order matters: api.js first, because signup.js uses it -->
-    <script src="js/api.js"></script>
-    <script src="js/signup.js"></script>
+<script src="js/api.js"></script>
+<script>
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  clearFlash("msg");
+  const v = (id) => document.getElementById(id).value.trim();
+  const go = document.getElementById("go");
+  go.disabled = true;
+  try {
+    const data = await api("/api/auth/register", "POST", {
+      first_name: v("first"),
+      last_name: v("last"),
+      email: v("email"),
+      phone_number: v("phone"),
+      username: v("username"),
+      password: document.getElementById("password").value,
+      role: v("role"),
+    });
+    flash("msg", data.message + " You can now log in.", true);
+    e.target.reset();
+  } catch (err) {
+    flash("msg", err.message, false);
+  }
+  go.disabled = false;
+});
+</script>
 </body>
-
 </html>

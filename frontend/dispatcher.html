@@ -1,22 +1,148 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SEARS - Dispatcher</title>
-    <link rel="stylesheet" href="css/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEARS Dispatcher</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
 </head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h2>Dispatch the most urgent emergency</h2>
+    <p class="sub">The priority queue picks the highest severity (oldest first on ties). Dijkstra finds the ambulance with the shortest road distance.</p>
+    <div id="msg" class="msg"></div>
+    <button id="dispatch">Dispatch next emergency</button>
+  </div>
 
-<body data-role="dispatcher">
+  <div class="grid">
     <div class="card">
-        <h1>SEARS</h1>
-        <span class="role-badge">Dispatcher</span>
-        <p class="welcome">Welcome, <strong id="userName"></strong>!</p>
-        <p class="placeholder-note">The emergency queue and ambulance assignment will be added here later.</p>
-        <button class="btn" id="logoutBtn">Log out</button>
+      <h2>Waiting queue</h2>
+      <p class="sub">Most urgent first. Refreshes every 10 seconds.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Rank</th><th>Severity</th><th>Type</th><th>Citizen</th><th>Address</th><th>Reported</th></tr></thead>
+          <tbody id="queue"></tbody>
+        </table>
+      </div>
     </div>
-    <script src="js/dashboard.js"></script>
-</body>
+    <div class="card">
+      <h2>Map</h2>
+      <p class="sub">Red dots are waiting emergencies. Blue dots are ambulances.</p>
+      <div id="map" class="map"></div>
+    </div>
+  </div>
 
+  <div class="card">
+    <h2>Dispatches</h2>
+    <div id="msg2" class="msg"></div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th>Emergency</th><th>Ambulance</th><th>Distance</th><th>ETA</th><th>Status</th><th>Assigned</th><th></th></tr></thead>
+        <tbody id="dispatches"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/api.js"></script>
+<script>
+requireRole("dispatcher");
+mountHeader("Dispatcher");
+
+const map = makeMap("map");
+const layer = L.layerGroup().addTo(map);
+
+async function refresh() {
+  layer.clearLayers();
+  await Promise.all([loadQueue(), loadDispatches(), loadAmbulances()]);
+}
+
+async function loadQueue() {
+  try {
+    const d = await api("/api/emergencies/queue");
+    document.getElementById("queue").innerHTML = d.queue.length
+      ? d.queue.map((e) => `<tr class="${e.rank === 1 ? "first" : ""}">
+          <td>${e.rank}</td>
+          <td>${badge(e.severity, "s" + e.severity)}</td>
+          <td>${esc(e.emergency_type)}</td>
+          <td>${esc(e.citizen_name)}<br><span class="muted">${esc(e.citizen_phone)}</span></td>
+          <td>${esc(e.address || "")}</td>
+          <td>${fmtTime(e.created_at)}</td></tr>`).join("")
+      : `<tr><td colspan="6" class="empty">No emergencies are waiting.</td></tr>`;
+    d.queue.forEach((e) => {
+      L.circleMarker([e.latitude, e.longitude], { radius: 9, color: "#d62839", fillColor: "#d62839", fillOpacity: 0.85 })
+        .bindPopup("#" + e.rank + " " + esc(e.emergency_type) + " (severity " + e.severity + ")").addTo(layer);
+    });
+  } catch (err) {
+    flash("msg", err.message, false);
+  }
+}
+
+async function loadAmbulances() {
+  try {
+    const list = listOf(await api("/api/ambulances/"), "ambulances");
+    list.forEach((a) => {
+      const lat = parseFloat(pick(a, "current_lat", "latitude", "lat"));
+      const lng = parseFloat(pick(a, "current_lng", "longitude", "lng"));
+      if (isNaN(lat) || isNaN(lng)) return;
+      L.circleMarker([lat, lng], { radius: 7, color: "#1d4ed8", fillColor: "#1d4ed8", fillOpacity: 0.85 })
+        .bindPopup(esc(pick(a, "plate_number")) + " (" + esc(pick(a, "status")) + ")").addTo(layer);
+    });
+  } catch (err) { /* the ambulance list is optional for the queue to work */ }
+}
+
+async function loadDispatches() {
+  try {
+    const list = await api("/api/dispatches/");
+    document.getElementById("dispatches").innerHTML = list.length
+      ? list.map((d) => `<tr>
+          <td>${d.dispatch_id}</td>
+          <td>#${d.emergency_id} ${esc(d.emergency_type)} ${badge(d.severity, "s" + d.severity)}</td>
+          <td>${esc(d.plate_number)}</td>
+          <td>${d.distance_km == null ? "" : d.distance_km + " km"}</td>
+          <td>${d.eta_minutes == null ? "" : d.eta_minutes + " min"}</td>
+          <td>${badge(d.status.replace("_", " "), d.status)}</td>
+          <td>${fmtTime(d.assigned_at)}</td>
+          <td>${["completed", "cancelled"].includes(d.status) ? "" : `<button class="sm good-btn" data-done="${d.dispatch_id}">Mark completed</button>`}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="8" class="empty">No dispatches yet.</td></tr>`;
+  } catch (err) {
+    flash("msg2", err.message, false);
+  }
+}
+
+document.getElementById("dispatch").onclick = async (e) => {
+  const btn = e.target;
+  btn.disabled = true;
+  clearFlash("msg");
+  try {
+    const d = await api("/api/dispatches/auto", "POST");
+    flash("msg", "Sent " + d.ambulance.plate_number + " to emergency #" + d.emergency.emergency_id +
+      " (" + d.emergency.emergency_type + "). Road distance " + d.distance_km + " km, about " + d.eta_minutes + " min.", true);
+    refresh();
+  } catch (err) {
+    flash("msg", err.message, false);
+  }
+  btn.disabled = false;
+};
+
+document.getElementById("dispatches").addEventListener("click", async (e) => {
+  const id = e.target.dataset.done;
+  if (!id) return;
+  try {
+    await api("/api/dispatches/" + id + "/complete", "PATCH");
+    clearFlash("msg2");
+    refresh();
+  } catch (err) {
+    flash("msg2", err.message, false);
+  }
+});
+
+refresh();
+setInterval(refresh, 10000);
+</script>
+</body>
 </html>

@@ -1,53 +1,55 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SEARS - Log In</title>
-    <link rel="stylesheet" href="css/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in to SEARS</title>
+<link rel="stylesheet" href="css/style.css">
 </head>
-
 <body>
+<form id="f" class="auth card">
+  <h2>Log in to SEARS</h2>
+  <p class="sub">Smart Emergency Ambulance Response System</p>
+  <div id="msg" class="msg"></div>
 
-    <div class="card">
-        <h1>SEARS</h1>
-        <p class="subtitle">Log in to your account</p>
+  <label for="username">Username</label>
+  <input id="username" autocomplete="username" required>
 
-        <div id="message" class="message"></div>
+  <label for="password">Password</label>
+  <input id="password" type="password" autocomplete="current-password" required>
 
-        <form id="loginForm" novalidate>
+  <label for="role">I am a</label>
+  <select id="role">
+    <option value="citizen">Citizen</option>
+    <option value="driver">Ambulance driver</option>
+    <option value="dispatcher">Dispatcher</option>
+    <option value="admin">Administrator</option>
+  </select>
 
-            <div class="form-group">
-                <label for="username">Username</label>
-                <input type="text" id="username" maxlength="50">
-                <div class="field-error" id="err_username"></div>
-            </div>
+  <p><button id="go" style="width:100%">Log in</button></p>
+  <p class="muted">No account yet? <a href="signup.html">Create one</a></p>
+</form>
 
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password" id="password">
-                <div class="field-error" id="err_password"></div>
-            </div>
-
-            <div class="form-group">
-                <label for="role">I am a</label>
-                <select id="role">
-                    <option value="citizen">Citizen</option>
-                    <option value="driver">Ambulance Driver</option>
-                    <option value="dispatcher">Dispatcher</option>
-                    <option value="admin">Admin</option>
-                </select>
-            </div>
-
-            <button type="submit" class="btn" id="submitBtn">Log in</button>
-        </form>
-
-        <p class="switch-link">No account yet? <a href="signup.html">Sign up</a></p>
-    </div>
-
-    <script src="js/api.js"></script>
-    <script src="js/login.js"></script>
+<script src="js/api.js"></script>
+<script>
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  clearFlash("msg");
+  const go = document.getElementById("go");
+  go.disabled = true;
+  try {
+    const data = await api("/api/auth/login", "POST", {
+      username: document.getElementById("username").value.trim(),
+      password: document.getElementById("password").value,
+      role: document.getElementById("role").value,
+    });
+    saveSession(data);
+    location.href = HOME_PAGE[data.role];
+  } catch (err) {
+    flash("msg", err.message, false);
+    go.disabled = false;
+  }
+});
+</script>
 </body>
-
 </html>

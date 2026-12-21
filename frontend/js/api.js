@@ -1,56 +1,114 @@
-// frontend/js/api.js
-// Shared helper functions used by every page.
+// Shared helpers for every SEARS page.
+// If Uvicorn runs on another address, change API_BASE only here.
+const API_BASE = "http://127.0.0.1:8000";
 
-// Address of our backend (FastAPI). Change it here if it ever changes.
-const API_URL = "http://127.0.0.1:8000";
+const HOME_PAGE = {
+  citizen: "citizen.html",
+  dispatcher: "dispatcher.html",
+  driver: "driver.html",
+  admin: "admin.html",
+};
 
-// Sends a request to the backend and returns the result.
-// path   : for example "/api/auth/login"
-// method : "GET" or "POST"
-// body   : data to send (a JavaScript object) or null
-// auth   : true if the request needs the login token
-async function apiRequest(path, method = "GET", body = null, auth = false) {
+// Escape text before putting it into HTML (stops script injection).
+function esc(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+function badge(text, cls) {
+  return `<span class="badge ${esc(cls)}">${esc(text)}</span>`;
+}
+
+function fmtTime(s) {
+  return s ? String(s).replace("T", " ").slice(0, 16) : "";
+}
+
+// First defined value among several possible field names.
+function pick(obj, ...keys) {
+  for (const k of keys) {
+    if (obj[k] !== undefined && obj[k] !== null) return obj[k];
+  }
+  return "";
+}
+
+// Accept either a plain array or an object that holds the array.
+function listOf(data, key) {
+  return Array.isArray(data) ? data : (data && data[key]) || [];
+}
+
+function flash(id, text, ok) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = "msg show " + (ok ? "good" : "err");
+}
+
+function clearFlash(id) {
+  const el = document.getElementById(id);
+  el.textContent = "";
+  el.className = "msg";
+}
+
+function saveSession(data) {
+  localStorage.setItem("sears_token", data.access_token);
+  localStorage.setItem("sears_role", data.role);
+  localStorage.setItem("sears_name", data.first_name || "");
+}
+
+function logout() {
+  localStorage.clear();
+  location.href = "login.html";
+}
+
+// Send the user to the login page unless they are signed in with this role.
+function requireRole(role) {
+  if (localStorage.getItem("sears_token") && localStorage.getItem("sears_role") === role) return;
+  location.href = "login.html";
+  throw new Error("Not signed in as " + role);
+}
+
+function mountHeader(title) {
+  const name = localStorage.getItem("sears_name") || "";
+  document.body.insertAdjacentHTML("afterbegin",
+    `<div class="top"><b>SEARS ${esc(title)}</b>
+     <div><span class="who">${esc(name)}</span><button onclick="logout()">Log out</button></div></div>`);
+}
+
+async function api(path, method = "GET", body = null) {
   const headers = { "Content-Type": "application/json" };
+  const token = localStorage.getItem("sears_token");
+  if (token) headers.Authorization = "Bearer " + token;
 
-  // For protected pages, send the saved token: Authorization: Bearer <token>
-  if (auth) {
-    const token = localStorage.getItem("access_token");
-    if (token) {
-      headers["Authorization"] = "Bearer " + token;
-    }
-  }
-
-  const options = { method: method, headers: headers };
-  if (body) {
-    options.body = JSON.stringify(body); // turn the object into JSON text
-  }
-
-  let response;
+  let res;
   try {
-    response = await fetch(API_URL + path, options);
-  } catch (error) {
-    // This happens when the backend is not running or CORS is not set up
-    throw new Error("Cannot reach the server. Is the backend running?");
+    res = await fetch(API_BASE + path, {
+      method, headers, body: body ? JSON.stringify(body) : null,
+    });
+  } catch (e) {
+    throw new Error("Cannot reach the server. Check that Uvicorn is running.");
   }
 
-  // Try to read the JSON answer (it can be empty on some errors)
   let data = null;
-  try {
-    data = await response.json();
-  } catch (error) {
-    data = null;
-  }
+  try { data = await res.json(); } catch (e) { /* no JSON body */ }
 
-  // If the server says error (400, 401, 403, 409...), show its message
-  if (!response.ok) {
-    let message = "Something went wrong.";
-    if (data && typeof data.detail === "string") {
-      message = data.detail;            // e.g. "Account is waiting for admin approval"
-    } else if (data && Array.isArray(data.detail)) {
-      message = data.detail[0].msg;     // validation error from FastAPI
+  if (res.status === 401 && token) { logout(); }   // token expired or invalid
+
+  if (!res.ok) {
+    let detail = data && data.detail;
+    if (Array.isArray(detail)) {
+      detail = detail.map((d) => d.loc[d.loc.length - 1] + ": " + d.msg).join("; ");
     }
-    throw new Error(message);
+    throw new Error(detail || "Request failed (" + res.status + ")");
   }
-
   return data;
+}
+
+// Leaflet map centred on Lahore with OpenStreetMap tiles.
+function makeMap(id) {
+  const map = L.map(id).setView([31.5204, 74.3587], 12);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: "© OpenStreetMap contributors",
+  }).addTo(map);
+  return map;
 }
