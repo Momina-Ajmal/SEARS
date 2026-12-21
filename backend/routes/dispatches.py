@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 
+from typing import Literal
+from pydantic import BaseModel
 from algorithms.priority_queue import EmergencyPriorityQueue
 from database import get_connection
 from services.dependencies import require_role
@@ -208,3 +210,100 @@ def complete_dispatch(
         conn.close()
 
     return {"message": "Dispatch completed. Ambulance is available again."}
+
+class DriverStatusUpdate(BaseModel):
+    status: Literal["en_route", "arrived"]
+
+
+@router.get("/my-active")
+def my_active_dispatch(user=Depends(require_role("driver"))):
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT d.dispatch_id, d.status, d.route_distance_km, d.eta_minutes,
+                      e.emergency_id, e.emergency_type, e.severity,
+                      e.latitude, e.longitude, e.address, a.plate_number
+               FROM dispatches d
+               JOIN emergencies e ON e.emergency_id = d.emergency_id
+               JOIN ambulances a ON a.ambulance_id = d.ambulance_id
+               JOIN drivers dr ON dr.driver_id = a.driver_id
+               WHERE dr.user_id = ?
+                 AND d.status IN ('assigned','en_route','arrived')""",
+            user["user_id"],
+        )
+        r = cursor.fetchone()
+    finally:
+        conn.close()
+
+    if not r:
+        return {"active": False}
+
+    return {
+        "active": True,
+        "dispatch_id": r.dispatch_id,
+        "status": r.status,
+        "distance_km": float(r.route_distance_km) if r.route_distance_km is not None else None,
+        "eta_minutes": r.eta_minutes,
+        "emergency": {
+            "emergency_id": r.emergency_id,
+            "emergency_type": r.emergency_type,
+            "severity": r.severity,
+            "latitude": float(r.latitude),
+            "longitude": float(r.longitude),
+            "address": r.address,
+        },
+        "plate_number": r.plate_number,
+    }
+
+
+@router.patch("/{dispatch_id}/driver-status")
+def driver_update_status(
+    dispatch_id: int,
+    data: DriverStatusUpdate,
+    user=Depends(require_role("driver")),
+):
+    required_previous = {"en_route": "assigned", "arrived": "en_route"}
+
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT d.status, d.emergency_id
+               FROM dispatches d
+               JOIN ambulances a ON a.ambulance_id = d.ambulance_id
+               JOIN drivers dr ON dr.driver_id = a.driver_id
+               WHERE d.dispatch_id = ? AND dr.user_id = ?""",
+            dispatch_id, user["user_id"],
+        )
+        row = cursor.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Dispatch not found for this driver")
+        if row.status != required_previous[data.status]:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Cannot move from '{row.status}' to '{data.status}'",
+            )
+
+        if data.status == "arrived":
+            cursor.execute(
+                "UPDATE dispatches SET status = 'arrived', arrived_at = SYSDATETIME() WHERE dispatch_id = ?",
+                dispatch_id,
+            )
+        else:
+            cursor.execute(
+                "UPDATE dispatches SET status = 'en_route' WHERE dispatch_id = ?",
+                dispatch_id,
+            )
+        cursor.execute(
+            "UPDATE emergencies SET status = ? WHERE emergency_id = ?",
+            data.status, row.emergency_id,
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    return {"message": f"Dispatch is now {data.status}"}
