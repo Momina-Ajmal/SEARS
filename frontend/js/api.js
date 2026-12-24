@@ -1,4 +1,4 @@
-// Shared helpers for every SEARS page.
+// Shared API and session helpers for every SEARS page.
 // If Uvicorn runs on another address, change API_BASE only here.
 const API_BASE = "http://127.0.0.1:8000";
 
@@ -9,7 +9,7 @@ const HOME_PAGE = {
   admin: "admin.html",
 };
 
-// Escape text before putting it into HTML (stops script injection).
+// Escape text before inserting into HTML to prevent script injection.
 function esc(value) {
   return String(value == null ? "" : value).replace(/[&<>"']/g, (c) => (
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
@@ -27,24 +27,26 @@ function fmtTime(s) {
 // First defined value among several possible field names.
 function pick(obj, ...keys) {
   for (const k of keys) {
-    if (obj[k] !== undefined && obj[k] !== null) return obj[k];
+    if (obj && obj[k] !== undefined && obj[k] !== null) return obj[k];
   }
   return "";
 }
 
-// Accept either a plain array or an object that holds the array.
+// Accept either a plain array or an object holding the array under a key.
 function listOf(data, key) {
   return Array.isArray(data) ? data : (data && data[key]) || [];
 }
 
 function flash(id, text, ok) {
   const el = document.getElementById(id);
+  if (!el) return;
   el.textContent = text;
   el.className = "msg show " + (ok ? "good" : "err");
 }
 
 function clearFlash(id) {
   const el = document.getElementById(id);
+  if (!el) return;
   el.textContent = "";
   el.className = "msg";
 }
@@ -53,6 +55,9 @@ function saveSession(data) {
   localStorage.setItem("sears_token", data.access_token);
   localStorage.setItem("sears_role", data.role);
   localStorage.setItem("sears_name", data.first_name || "");
+  if (data.user_id !== undefined && data.user_id !== null) {
+    localStorage.setItem("sears_user_id", String(data.user_id));
+  }
 }
 
 function logout() {
@@ -60,13 +65,14 @@ function logout() {
   location.href = "login.html";
 }
 
-// Send the user to the login page unless they are signed in with this role.
+// Redirect to login unless signed in with the expected role.
 function requireRole(role) {
   if (localStorage.getItem("sears_token") && localStorage.getItem("sears_role") === role) return;
   location.href = "login.html";
   throw new Error("Not signed in as " + role);
 }
 
+// Legacy header fallback kept until all pages switch to mountShell().
 function mountHeader(title) {
   const name = localStorage.getItem("sears_name") || "";
   document.body.insertAdjacentHTML("afterbegin",
@@ -82,7 +88,9 @@ async function api(path, method = "GET", body = null) {
   let res;
   try {
     res = await fetch(API_BASE + path, {
-      method, headers, body: body ? JSON.stringify(body) : null,
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : null,
     });
   } catch (e) {
     throw new Error("Cannot reach the server. Check that Uvicorn is running.");
@@ -91,7 +99,11 @@ async function api(path, method = "GET", body = null) {
   let data = null;
   try { data = await res.json(); } catch (e) { /* no JSON body */ }
 
-  if (res.status === 401 && token) { logout(); }   // token expired or invalid
+  // Redirect on expired token for protected routes, never during login/register.
+  const isAuthCall = path.startsWith("/api/auth/");
+  if (res.status === 401 && token && !isAuthCall) {
+    logout();
+  }
 
   if (!res.ok) {
     let detail = data && data.detail;

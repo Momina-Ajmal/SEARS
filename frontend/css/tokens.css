@@ -1,0 +1,56 @@
+/* Shared SEARS design tokens.
+ * Keep every core colour, font, spacing, and radius in this file.
+ */
+:root {
+  /* Typography */
+  --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Core colours */
+  --color-bg: #EFF4FC;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F6F9FE;
+  --color-text: #0F1F3D;
+  --color-muted: #7A8AA8;
+  --color-border: #E2E8F0;
+  --color-border-strong: #CBD5E1;
+
+  /* Brand and gradients */
+  --color-primary: #0052CC;
+  --color-primary-hover: #0041A3;
+  --color-primary-soft: #EBF3FF;
+  --gradient-sidebar: linear-gradient(180deg, #0F2461 0%, #06103A 100%);
+  --gradient-login: linear-gradient(145deg, #132A63 0%, #0052CC 100%);
+  --gradient-admin-banner: linear-gradient(90deg, #7C3AED 0%, #0052CC 100%);
+  --gradient-patient-banner: linear-gradient(90deg, #0052CC 0%, #0E78EC 100%);
+
+  /* Semantic accent colours */
+  --color-green: #22C55E;
+  --color-green-dark: #15803D;
+  --color-green-soft: #DCFCE7;
+
+  --color-orange: #FB923C;
+  --color-orange-dark: #C2410C;
+  --color-orange-soft: #FFEDD5;
+
+  --color-red: #EF4444;
+  --color-red-dark: #DC2626;
+  --color-red-soft: #FEE2E2;
+
+  --color-purple: #7C3AED;
+  --color-purple-dark: #6D28D9;
+  --color-purple-soft: #EDE9FE;
+
+  /* Layout sizes */
+  --sidebar-width: 240px;
+  --header-height: 60px;
+
+  /* Radii and shadows */
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-pill: 999px;
+  --shadow-card: 0 2px 10px rgba(15, 31, 61, 0.05);
+  --shadow-modal: 0 20px 50px rgba(6, 16, 58, 0.25);
+
+  /* Accessible focus ring */
+  --focus-ring: 0 0 0 3px rgba(0, 82, 204, 0.22);
+}
