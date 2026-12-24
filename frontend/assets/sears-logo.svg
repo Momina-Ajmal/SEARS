@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="searsBadgeGrad" x1="20" y1="18" x2="100" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06103A"/>
+      <stop offset="48%" stop-color="#0F2461"/>
+      <stop offset="100%" stop-color="#0052CC"/>
+    </linearGradient>
+    <linearGradient id="searsArcGrad" x1="24" y1="14" x2="104" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#22C55E"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Subtle telemetry radar backdrop -->
+  <circle cx="60" cy="60" r="54" fill="#EFF4FC"/>
+  <circle cx="60" cy="60" r="49" stroke="#0052CC" stroke-opacity="0.14" stroke-width="1.5" stroke-dasharray="5 5"/>
+
+  <!-- GPS dispatch orbital arc -->
+  <path d="M25 32A46 46 0 0 1 97 34" stroke="url(#searsArcGrad)" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- Core rounded hex/squircle emblem -->
+  <rect x="24" y="24" width="72" height="72" rx="20" fill="url(#searsBadgeGrad)"/>
+  <path d="M24 44C24 32.95 32.95 24 44 24H76C81.8 24 87.03 26.47 90.68 30.41L28.41 88.68C25.66 85.14 24 80.76 24 76V44Z" fill="#FFFFFF" fill-opacity="0.06"/>
+
+  <!-- Precision EMS cross -->
+  <rect x="52" y="36" width="16" height="48" rx="4" fill="#FFFFFF"/>
+  <rect x="36" y="52" width="48" height="16" rx="4" fill="#FFFFFF"/>
+
+  <!-- Integrated pulse waveform + directional dispatch arrow -->
+  <path d="M32 60H46L51.5 49L58.5 71L65 53L69.5 60H87" stroke="#0052CC" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M82 55L88 60L82 65" stroke="#0052CC" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Active live beacon node -->
+  <circle cx="96" cy="34" r="8" fill="#22C55E" stroke="#FFFFFF" stroke-width="2.6"/>
+  <circle cx="96" cy="34" r="2.6" fill="#FFFFFF"/>
+</svg>

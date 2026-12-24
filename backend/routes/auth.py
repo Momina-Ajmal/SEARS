@@ -1,9 +1,10 @@
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, EmailStr, Field
 
 from database import get_connection
+from services.dependencies import get_current_user
 from services.security import hash_password, verify_password, create_access_token
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
@@ -92,4 +93,39 @@ def login(data: LoginRequest):
         "user_id": row.user_id,
         "first_name": row.first_name,
         "role": row.role,
+    }
+
+
+@router.get("/me")
+def get_my_profile(current_user=Depends(get_current_user)):
+    """Return full profile details for the signed-in user."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT u.user_id, u.first_name, u.last_name, u.email,
+                      u.phone_number, u.username, u.role, u.created_at,
+                      d.license_number
+               FROM dbo.users u
+               LEFT JOIN dbo.drivers d ON d.user_id = u.user_id
+               WHERE u.user_id = ?""",
+            current_user["user_id"],
+        )
+        row = cursor.fetchone()
+    finally:
+        conn.close()
+
+    if not row:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return {
+        "user_id": row.user_id,
+        "first_name": row.first_name,
+        "last_name": row.last_name,
+        "email": row.email,
+        "phone_number": row.phone_number,
+        "username": row.username,
+        "role": row.role,
+        "license_number": row.license_number,
+        "created_at": str(row.created_at),
     }

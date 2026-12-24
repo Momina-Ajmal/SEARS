@@ -1,55 +1,152 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Log in to SEARS</title>
-<link rel="stylesheet" href="css/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SEARS | Sign In</title>
+  <link rel="icon" type="image/svg+xml" href="assets/sears-favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/sears-favicon-32.png">
+  <link rel="shortcut icon" href="favicon.ico">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/auth.css">
 </head>
-<body>
-<form id="f" class="auth card">
-  <h2>Log in to SEARS</h2>
-  <p class="sub">Smart Emergency Ambulance Response System</p>
-  <div id="msg" class="msg"></div>
+<body class="auth-page">
+  <main class="auth-card">
+    <section class="auth-form-panel" aria-label="Sign in form">
+      <div class="auth-decor-circle auth-decor-circle--top" aria-hidden="true"></div>
+      <div class="auth-decor-circle auth-decor-circle--bottom" aria-hidden="true"></div>
+      <div class="auth-decor-dots" aria-hidden="true"></div>
 
-  <label for="username">Username</label>
-  <input id="username" autocomplete="username" required>
+      <div class="auth-form-inner">
+        <div class="auth-mobile-brand">
+          <img src="assets/sears-favicon.svg" alt="" width="24" height="24">
+          <span>SEARS</span>
+        </div>
 
-  <label for="password">Password</label>
-  <input id="password" type="password" autocomplete="current-password" required>
+        <h1 class="auth-heading">Welcome Back</h1>
+        <p class="auth-subtitle">Sign in to continue to your SEARS dashboard</p>
+        <div class="auth-accent-bar" aria-hidden="true"></div>
 
-  <label for="role">I am a</label>
-  <select id="role">
-    <option value="citizen">Citizen</option>
-    <option value="driver">Ambulance driver</option>
-    <option value="dispatcher">Dispatcher</option>
-    <option value="admin">Administrator</option>
-  </select>
+        <div id="msg" class="msg" role="alert" aria-live="polite"></div>
 
-  <p><button id="go" style="width:100%">Log in</button></p>
-  <p class="muted">No account yet? <a href="signup.html">Create one</a></p>
-</form>
+        <form id="loginForm" novalidate>
+          <div class="auth-field">
+            <label class="auth-label" for="username">Username</label>
+            <input class="auth-input" id="username" name="username" autocomplete="username" placeholder="Enter your username" required>
+            <p class="auth-field-error" id="err-username"></p>
+          </div>
 
-<script src="js/api.js"></script>
-<script>
-document.getElementById("f").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  clearFlash("msg");
-  const go = document.getElementById("go");
-  go.disabled = true;
-  try {
-    const data = await api("/api/auth/login", "POST", {
-      username: document.getElementById("username").value.trim(),
-      password: document.getElementById("password").value,
-      role: document.getElementById("role").value,
+          <div class="auth-field">
+            <label class="auth-label" for="password">Password</label>
+            <input class="auth-input" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+            <p class="auth-field-error" id="err-password"></p>
+          </div>
+
+          <div class="auth-field">
+            <label class="auth-label" for="role">Role</label>
+            <select class="auth-select" id="role" name="role" required>
+              <option value="citizen">Patient / Caller</option>
+              <option value="driver">Ambulance Driver</option>
+              <option value="dispatcher">Dispatcher</option>
+              <option value="admin">Administrator</option>
+            </select>
+          </div>
+
+          <label class="auth-checkbox-row" for="showPassword">
+            <input type="checkbox" id="showPassword">
+            <span>Show Password</span>
+          </label>
+
+          <button class="auth-btn-primary" id="submitBtn" type="submit">
+            <span>SIGN IN</span>
+            <span aria-hidden="true">&rarr;</span>
+          </button>
+        </form>
+
+        <hr class="auth-divider">
+
+        <p class="auth-footer-note">
+          Not a Member? <a class="auth-link" href="signup.html">Sign Up Here</a>
+        </p>
+      </div>
+    </section>
+
+    <aside class="auth-brand-panel" aria-label="SEARS overview">
+      <div class="auth-logo-wrap">
+        <img src="assets/sears-logo.svg" alt="SEARS Emergency Dispatch and Telemetry Logo" width="104" height="104">
+        <h2 class="auth-logo-title">SEARS</h2>
+        <p class="auth-logo-tagline">Emergency Dispatch &amp; Telemetry</p>
+      </div>
+
+      <hr class="auth-panel-rule">
+
+      <ul class="auth-feature-list">
+        <li class="auth-feature-item">
+          <span class="auth-feature-bullet" aria-hidden="true">&#10022;</span>
+          <span>Real-time Ambulance Tracking</span>
+        </li>
+        <li class="auth-feature-item">
+          <span class="auth-feature-bullet" aria-hidden="true">&#10022;</span>
+          <span>Intelligent Route Dispatch</span>
+        </li>
+        <li class="auth-feature-item">
+          <span class="auth-feature-bullet" aria-hidden="true">&#10022;</span>
+          <span>Priority Emergency Response</span>
+        </li>
+      </ul>
+    </aside>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const form = document.getElementById("loginForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const passwordInput = document.getElementById("password");
+    const showPasswordBox = document.getElementById("showPassword");
+
+    // Toggle password visibility when checkbox changes.
+    showPasswordBox.addEventListener("change", () => {
+      passwordInput.type = showPasswordBox.checked ? "text" : "password";
     });
-    saveSession(data);
-    location.href = HOME_PAGE[data.role];
-  } catch (err) {
-    flash("msg", err.message, false);
-    go.disabled = false;
-  }
-});
-</script>
+
+    function clearFieldErrors() {
+      document.getElementById("err-username").textContent = "";
+      document.getElementById("err-password").textContent = "";
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearFlash("msg");
+      clearFieldErrors();
+
+      const username = document.getElementById("username").value.trim();
+      const password = passwordInput.value;
+      const role = document.getElementById("role").value;
+
+      let valid = true;
+      if (!username) {
+        document.getElementById("err-username").textContent = "Username is required.";
+        valid = false;
+      }
+      if (!password) {
+        document.getElementById("err-password").textContent = "Password is required.";
+        valid = false;
+      }
+      if (!valid) return;
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = "<span>SIGNING IN...</span>";
+
+      try {
+        const data = await api("/api/auth/login", "POST", { username, password, role });
+        saveSession(data);
+        location.href = HOME_PAGE[data.role];
+      } catch (err) {
+        flash("msg", err.message, false);
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span>SIGN IN</span><span aria-hidden="true">&rarr;</span>';
+      }
+    });
+  </script>
 </body>
 </html>
