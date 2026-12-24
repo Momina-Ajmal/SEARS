@@ -1,70 +1,247 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Create a SEARS account</title>
-<link rel="stylesheet" href="css/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SEARS | Create Account</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/auth.css">
 </head>
-<body>
-<form id="f" class="auth card">
-  <h2>Create your account</h2>
-  <p class="sub">Drivers and dispatchers can log in after an administrator approves them.</p>
-  <div id="msg" class="msg"></div>
+<body class="auth-page">
+  <main class="auth-card">
+    <section class="auth-form-panel" aria-label="Create account form">
+      <div class="auth-decor-circle auth-decor-circle--top" aria-hidden="true"></div>
+      <div class="auth-decor-circle auth-decor-circle--bottom" aria-hidden="true"></div>
+      <div class="auth-decor-dots" aria-hidden="true"></div>
 
-  <div class="row">
-    <div><label for="first">First name</label><input id="first" maxlength="50" required></div>
-    <div><label for="last">Last name</label><input id="last" maxlength="50" required></div>
-  </div>
+      <div class="auth-form-inner">
+        <div class="auth-mobile-brand">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2L4 5v6.5c0 5.2 3.4 9.9 8 11.5 4.6-1.6 8-6.3 8-11.5V5l-8-3z"/>
+            <path d="M12 8v8M8 12h8"/>
+          </svg>
+          <span>SEARS</span>
+        </div>
 
-  <label for="email">Email address</label>
-  <input id="email" type="email" autocomplete="email" required>
+        <h1 class="auth-heading">Create Account</h1>
+        <p class="auth-subtitle">Register as a patient, ambulance driver, or dispatcher.</p>
+        <div class="auth-accent-bar" aria-hidden="true"></div>
 
-  <label for="phone">Phone number</label>
-  <input id="phone" type="tel" minlength="7" maxlength="20" required>
+        <div id="msg" class="msg" role="alert" aria-live="polite"></div>
 
-  <label for="username">Username (3 to 50 characters)</label>
-  <input id="username" minlength="3" maxlength="50" autocomplete="username" required>
+        <form id="signupForm" novalidate>
+          <div class="auth-row">
+            <div class="auth-field">
+              <label class="auth-label" for="first">First Name</label>
+              <input class="auth-input" id="first" name="first_name" maxlength="50" autocomplete="given-name" required>
+              <p class="auth-field-error" id="err-first"></p>
+            </div>
 
-  <label for="password">Password (8 to 72 characters)</label>
-  <input id="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+            <div class="auth-field">
+              <label class="auth-label" for="last">Last Name</label>
+              <input class="auth-input" id="last" name="last_name" maxlength="50" autocomplete="family-name" required>
+              <p class="auth-field-error" id="err-last"></p>
+            </div>
+          </div>
 
-  <label for="role">I am a</label>
-  <select id="role">
-    <option value="citizen">Citizen</option>
-    <option value="driver">Ambulance driver</option>
-    <option value="dispatcher">Dispatcher</option>
-  </select>
+          <div class="auth-field">
+            <label class="auth-label" for="email">Email Address</label>
+            <input class="auth-input" id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required>
+            <p class="auth-field-error" id="err-email"></p>
+          </div>
 
-  <p><button id="go" style="width:100%">Create account</button></p>
-  <p class="muted">Already registered? <a href="login.html">Log in</a></p>
-</form>
+          <div class="auth-field">
+            <label class="auth-label" for="phone">Phone Number</label>
+            <input class="auth-input" id="phone" name="phone_number" type="tel" minlength="7" maxlength="20" autocomplete="tel" placeholder="03001234567" required>
+            <p class="auth-field-error" id="err-phone"></p>
+          </div>
 
-<script src="js/api.js"></script>
-<script>
-document.getElementById("f").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  clearFlash("msg");
-  const v = (id) => document.getElementById(id).value.trim();
-  const go = document.getElementById("go");
-  go.disabled = true;
-  try {
-    const data = await api("/api/auth/register", "POST", {
-      first_name: v("first"),
-      last_name: v("last"),
-      email: v("email"),
-      phone_number: v("phone"),
-      username: v("username"),
-      password: document.getElementById("password").value,
-      role: v("role"),
+          <div class="auth-field">
+            <label class="auth-label" for="username">Username</label>
+            <input class="auth-input" id="username" name="username" minlength="3" maxlength="50" autocomplete="username" placeholder="3 to 50 characters" required>
+            <p class="auth-field-error" id="err-username"></p>
+          </div>
+
+          <div class="auth-field">
+            <label class="auth-label" for="role">Role</label>
+            <select class="auth-select" id="role" name="role" required>
+              <option value="" disabled selected>Select Role...</option>
+              <option value="citizen">Patient / Caller</option>
+              <option value="driver">Ambulance Driver</option>
+              <option value="dispatcher">Dispatcher</option>
+            </select>
+            <p class="auth-field-error" id="err-role"></p>
+          </div>
+
+          <div class="auth-row">
+            <div class="auth-field">
+              <label class="auth-label" for="password">Password</label>
+              <input class="auth-input" id="password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" placeholder="Min 8 characters" required>
+              <p class="auth-field-error" id="err-password"></p>
+            </div>
+
+            <div class="auth-field">
+              <label class="auth-label" for="confirmPassword">Confirm Password</label>
+              <input class="auth-input" id="confirmPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" placeholder="Repeat password" required>
+              <p class="auth-field-error" id="err-confirm"></p>
+            </div>
+          </div>
+
+          <label class="auth-checkbox-row" for="showPasswords">
+            <input type="checkbox" id="showPasswords">
+            <span>Show Passwords</span>
+          </label>
+
+          <div class="auth-actions">
+            <button class="auth-btn-primary" id="submitBtn" type="submit">
+              <span>CREATE ACCOUNT</span>
+              <span aria-hidden="true">&rarr;</span>
+            </button>
+            <a class="auth-btn-ghost" href="login.html">&larr; Back to Login</a>
+          </div>
+        </form>
+
+        <p class="auth-security-caption">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span>SEARS v1.0 | Secure Registration</span>
+        </p>
+      </div>
+    </section>
+
+    <aside class="auth-brand-panel" aria-label="Registration steps">
+      <div class="auth-logo-wrap">
+        <svg width="74" height="74" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+          <circle cx="40" cy="40" r="36" fill="#EBF3FF"/>
+          <path d="M40 12L17 21v17.5c0 14.5 9.8 27.6 23 32 13.2-4.4 23-17.5 23-32V21L40 12z" fill="#0052CC"/>
+          <path d="M40 18L23 24.8v13.7c0 11.1 7.2 21.1 17 24.7 9.8-3.6 17-13.6 17-24.7V24.8L40 18z" fill="#132A63"/>
+          <rect x="36" y="27" width="8" height="24" rx="2" fill="#FFFFFF"/>
+          <rect x="28" y="35" width="24" height="8" rx="2" fill="#FFFFFF"/>
+          <circle cx="58" cy="22" r="6" fill="#22C55E"/>
+        </svg>
+        <h2 class="auth-logo-title">SEARS</h2>
+        <p class="auth-logo-tagline">Smart Emergency Response</p>
+      </div>
+
+      <hr class="auth-panel-rule">
+
+      <ol class="auth-feature-list">
+        <li class="auth-feature-item">
+          <span class="auth-step-badge">1</span>
+          <span>Fill in your personal details</span>
+        </li>
+        <li class="auth-feature-item">
+          <span class="auth-step-badge">2</span>
+          <span>Enter your phone number</span>
+        </li>
+        <li class="auth-feature-item">
+          <span class="auth-step-badge">3</span>
+          <span>Choose a unique username</span>
+        </li>
+        <li class="auth-feature-item">
+          <span class="auth-step-badge">4</span>
+          <span>Select your role</span>
+        </li>
+        <li class="auth-feature-item">
+          <span class="auth-step-badge">5</span>
+          <span>Set a strong password</span>
+        </li>
+        <li class="auth-feature-item">
+          <span class="auth-step-badge">6</span>
+          <span>Click Create Account</span>
+        </li>
+      </ol>
+
+      <p class="auth-admin-note">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+        </svg>
+        <span>Admins log in directly &mdash; no signup required.</span>
+      </p>
+    </aside>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const form = document.getElementById("signupForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const passwordInput = document.getElementById("password");
+    const confirmInput = document.getElementById("confirmPassword");
+    const showPasswordsBox = document.getElementById("showPasswords");
+
+    // Toggle both password fields together.
+    showPasswordsBox.addEventListener("change", () => {
+      const nextType = showPasswordsBox.checked ? "text" : "password";
+      passwordInput.type = nextType;
+      confirmInput.type = nextType;
     });
-    flash("msg", data.message + " You can now log in.", true);
-    e.target.reset();
-  } catch (err) {
-    flash("msg", err.message, false);
-  }
-  go.disabled = false;
-});
-</script>
+
+    function clearErrors() {
+      ["first", "last", "email", "phone", "username", "role", "password", "confirm"].forEach((key) => {
+        document.getElementById("err-" + key).textContent = "";
+      });
+    }
+
+    function setErr(key, text) {
+      document.getElementById("err-" + key).textContent = text;
+    }
+
+    function validateForm() {
+      clearErrors();
+      let valid = true;
+
+      const first = document.getElementById("first").value.trim();
+      const last = document.getElementById("last").value.trim();
+      const email = document.getElementById("email").value.trim();
+      const phone = document.getElementById("phone").value.trim();
+      const username = document.getElementById("username").value.trim();
+      const role = document.getElementById("role").value;
+      const password = passwordInput.value;
+      const confirm = confirmInput.value;
+
+      if (!first) { setErr("first", "First name is required."); valid = false; }
+      if (!last) { setErr("last", "Last name is required."); valid = false; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr("email", "Enter a valid email address."); valid = false; }
+      if (phone.length < 7) { setErr("phone", "Enter at least 7 characters."); valid = false; }
+      if (username.length < 3) { setErr("username", "Must be at least 3 characters."); valid = false; }
+      if (!role) { setErr("role", "Please select a role."); valid = false; }
+      if (password.length < 8) { setErr("password", "Must be at least 8 characters."); valid = false; }
+      if (new TextEncoder().encode(password).length > 72) { setErr("password", "Password exceeds 72 bytes."); valid = false; }
+      if (confirm !== password) { setErr("confirm", "Passwords do not match."); valid = false; }
+
+      return valid ? {
+        first_name: first,
+        last_name: last,
+        email,
+        phone_number: phone,
+        username,
+        password,
+        role,
+      } : null;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearFlash("msg");
+
+      const payload = validateForm();
+      if (!payload) return;
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = "<span>CREATING...</span>";
+
+      try {
+        const data = await api("/api/auth/register", "POST", payload);
+        flash("msg", data.message + " You can now sign in.", true);
+        form.reset();
+      } catch (err) {
+        flash("msg", err.message, false);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span>CREATE ACCOUNT</span><span aria-hidden="true">&rarr;</span>';
+      }
+    });
+  </script>
 </body>
 </html>
