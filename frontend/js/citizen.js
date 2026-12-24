@@ -43,7 +43,8 @@ const reportMap = makeMap("map");
 let reportPin = null;
 
 let trackMap = null;
-let trackPin = null;
+let trackLayer = null;
+let trackRequestSeq = 0;
 let myRequests = [];
 let firstLoadDone = false;
 
@@ -209,9 +210,10 @@ function populateTrackSelect() {
   renderTrackDetail(chosen);
 }
 
-function renderTrackDetail(item) {
+async function renderTrackDetail(item) {
   const body = document.getElementById("trackBody");
   const mapWrap = document.getElementById("trackMapWrap");
+  const seq = ++trackRequestSeq;
 
   if (!item) {
     mapWrap.style.display = "none";
@@ -219,9 +221,22 @@ function renderTrackDetail(item) {
     return;
   }
 
+  const trackViewVisible = document.getElementById("view-track").classList.contains("is-active");
+  let live = item;
+  let dispatchInfo = null;
+  if (trackViewVisible) {
+    try {
+      const tracked = await api("/api/emergencies/" + item.emergency_id + "/tracking");
+      if (seq !== trackRequestSeq) return;
+      live = tracked;
+      dispatchInfo = tracked.dispatch || null;
+    } catch (e) { /* fall back to cached list item if transient */ }
+  }
+  if (seq !== trackRequestSeq) return;
+
   const stages = ["pending", "assigned", "en_route", "arrived", "completed"];
-  const idx = stages.indexOf(item.status);
-  const timelineHtml = item.status === "cancelled"
+  const idx = stages.indexOf(live.status);
+  const timelineHtml = live.status === "cancelled"
     ? `<p style="margin-top:12px">${statusBadge("cancelled")} This emergency request was cancelled.</p>`
     : `<ul class="timeline-steps">${stages.map((st, i) => {
       const cls = i < idx ? "is-done" : i === idx ? "is-current" : "";
@@ -229,34 +244,65 @@ function renderTrackDetail(item) {
       return `<li class="timeline-step ${cls}">${esc(label)}</li>`;
     }).join("")}</ul>`;
 
+  const dispatchSummary = dispatchInfo
+    ? `<div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--color-surface-subtle);border:1px solid var(--color-border);display:flex;gap:18px;flex-wrap:wrap;font-size:0.86rem">
+        <span><strong>Ambulance:</strong> ${esc(dispatchInfo.plate_number)}${dispatchInfo.model ? " (" + esc(dispatchInfo.model) + ")" : ""}</span>
+        ${dispatchInfo.driver_name ? `<span><strong>Driver:</strong> ${esc(dispatchInfo.driver_name)}</span>` : ""}
+        <span><strong>Distance:</strong> ${dispatchInfo.distance_km == null ? "-" : esc(dispatchInfo.distance_km) + " km"}</span>
+        <span><strong>Est. ETA:</strong> ${dispatchInfo.eta_minutes == null ? "-" : "~" + esc(dispatchInfo.eta_minutes) + " min"}</span>
+      </div>`
+    : live.status === "pending"
+      ? `<p class="muted-text" style="margin:12px 0 0">Waiting for a dispatcher to assign an available ambulance.</p>`
+      : "";
+
   body.innerHTML = `
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-      <strong>Request #${esc(item.emergency_id)} &mdash; ${esc(item.emergency_type)}</strong>
-      ${severityBadge(item.severity)}
-      ${statusBadge(item.status)}
+      <strong>Request #${esc(live.emergency_id)} &mdash; ${esc(live.emergency_type)}</strong>
+      ${severityBadge(live.severity)}
+      ${statusBadge(live.status)}
     </div>
-    <p class="muted-text" style="margin:6px 0">Location: ${esc(item.address || item.latitude + ", " + item.longitude)}</p>
+    <p class="muted-text" style="margin:6px 0">Location: ${esc(live.address || live.latitude + ", " + live.longitude)}</p>
     ${timelineHtml}
-    <p class="muted-text" style="margin:12px 0 0">Live ambulance GPS coordinates are not shown here because no citizen ambulance-tracking endpoint exists in the backend yet.</p>
+    ${dispatchSummary}
   `;
 
-  const trackViewVisible = document.getElementById("view-track").classList.contains("is-active");
   mapWrap.style.display = "block";
   if (!trackViewVisible) return;
 
   setTimeout(() => {
     if (!trackMap) {
       trackMap = makeMap("trackMap");
+      trackLayer = L.layerGroup().addTo(trackMap);
     }
     trackMap.invalidateSize();
-    const pos = [item.latitude, item.longitude];
-    if (trackPin) {
-      trackPin.setLatLng(pos);
+    trackLayer.clearLayers();
+
+    const pos = [live.latitude, live.longitude];
+    const emergMarker = L.circleMarker(pos, {
+      radius: 10,
+      color: "#EF4444",
+      fillColor: "#EF4444",
+      fillOpacity: 0.9,
+    }).bindPopup("#" + live.emergency_id + " " + esc(live.emergency_type)).addTo(trackLayer);
+
+    if (dispatchInfo && dispatchInfo.ambulance_lat != null && dispatchInfo.ambulance_lng != null) {
+      const ambPos = [dispatchInfo.ambulance_lat, dispatchInfo.ambulance_lng];
+      L.circleMarker(ambPos, {
+        radius: 9,
+        color: "#0052CC",
+        fillColor: "#0052CC",
+        fillOpacity: 0.9,
+      }).bindPopup("Ambulance " + esc(dispatchInfo.plate_number)).addTo(trackLayer);
+
+      const lineCoords = Array.isArray(dispatchInfo.route_path) && dispatchInfo.route_path.length >= 2
+        ? dispatchInfo.route_path
+        : [ambPos, pos];
+      L.polyline(lineCoords, { color: "#0052CC", weight: 4, opacity: 0.88 }).addTo(trackLayer);
+      trackMap.fitBounds(lineCoords, { padding: [45, 45] });
     } else {
-      trackPin = L.marker(pos).addTo(trackMap);
+      trackMap.setView(pos, 14);
+      emergMarker.openPopup();
     }
-    trackPin.bindPopup("#" + item.emergency_id + " " + esc(item.emergency_type)).openPopup();
-    trackMap.setView(pos, 14);
   }, 60);
 }
 
@@ -265,8 +311,6 @@ async function handleTableAction(e) {
   if (trackBtn) {
     const id = trackBtn.dataset.track;
     document.getElementById("trackSelect").value = id;
-    const item = myRequests.find((r) => String(r.emergency_id) === id);
-    renderTrackDetail(item);
     shell.activateView("track");
     return;
   }
@@ -290,24 +334,7 @@ async function handleTableAction(e) {
 }
 
 function renderPatientProfile() {
-  const userId = localStorage.getItem("sears_user_id") || "Not cached (re-login to view)";
-  document.getElementById("patientProfileBody").innerHTML = `
-    <div class="form-row">
-      <div class="form-field">
-        <label class="form-label">First Name</label>
-        <input class="form-input" value="${esc(patientName)}" readonly>
-      </div>
-      <div class="form-field">
-        <label class="form-label">Role</label>
-        <input class="form-input" value="Patient / Caller" readonly>
-      </div>
-    </div>
-    <div class="form-field">
-      <label class="form-label">User ID</label>
-      <input class="form-input" value="${esc(userId)}" readonly>
-    </div>
-    <p class="muted-text">Email and phone details require a dedicated profile read endpoint in the backend.</p>
-  `;
+  loadProfileCard("patientProfileBody", "Patient / Caller");
 }
 
 // Event bindings

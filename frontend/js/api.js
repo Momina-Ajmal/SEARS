@@ -1,5 +1,4 @@
 // Shared API and session helpers for every SEARS page.
-// If Uvicorn runs on another address, change API_BASE only here.
 const API_BASE = "http://127.0.0.1:8000";
 
 const HOME_PAGE = {
@@ -93,7 +92,7 @@ async function api(path, method = "GET", body = null) {
       body: body ? JSON.stringify(body) : null,
     });
   } catch (e) {
-    throw new Error("Cannot reach the server. Check that Uvicorn is running.");
+    throw new Error("Unable to connect to the server. Please make sure the service is running and try again.");
   }
 
   let data = null;

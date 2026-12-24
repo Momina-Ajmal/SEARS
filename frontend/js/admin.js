@@ -280,24 +280,7 @@ function renderReportsSummary() {
 }
 
 function renderProfile() {
-  const userId = localStorage.getItem("sears_user_id") || "Not cached (re-login to view)";
-  document.getElementById("adminProfileBody").innerHTML = `
-    <div class="form-row">
-      <div class="form-field">
-        <label class="form-label">First Name</label>
-        <input class="form-input" value="${esc(adminName)}" readonly>
-      </div>
-      <div class="form-field">
-        <label class="form-label">Role</label>
-        <input class="form-input" value="Administrator" readonly>
-      </div>
-    </div>
-    <div class="form-field">
-      <label class="form-label">User ID</label>
-      <input class="form-input" value="${esc(userId)}" readonly>
-    </div>
-    <p class="muted-text">Email and phone details are not shown because no profile read endpoint exists in the backend yet.</p>
-  `;
+  loadProfileCard("adminProfileBody", "Administrator");
 }
 
 // Button and form handlers

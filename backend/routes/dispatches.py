@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from typing import Literal
 from pydantic import BaseModel
 from algorithms.priority_queue import EmergencyPriorityQueue
 from database import get_connection
 from services.dependencies import require_role
-from services.distance import get_distance_km, estimate_eta_minutes
+from services.distance import get_distance_km, get_route_details, estimate_eta_minutes
 
 router = APIRouter(prefix="/api/dispatches", tags=["Dispatches"])
 
@@ -215,6 +215,65 @@ class DriverStatusUpdate(BaseModel):
     status: Literal["en_route", "arrived"]
 
 
+@router.get("/preview")
+def preview_dispatch_route(
+    emergency_id: int = Query(gt=0),
+    ambulance_id: int = Query(gt=0),
+    user=Depends(require_role("dispatcher", "admin")),
+):
+    """Calculate route distance, ETA, and road coordinates for map preview."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT latitude, longitude FROM emergencies WHERE emergency_id = ?",
+            emergency_id,
+        )
+        em = cursor.fetchone()
+        if not em:
+            raise HTTPException(status_code=404, detail="Emergency not found")
+
+        cursor.execute(
+            "SELECT current_lat, current_lng FROM ambulances WHERE ambulance_id = ?",
+            ambulance_id,
+        )
+        amb = cursor.fetchone()
+        if not amb:
+            raise HTTPException(status_code=404, detail="Ambulance not found")
+    finally:
+        conn.close()
+
+    if amb.current_lat is None or amb.current_lng is None:
+        return {
+            "reachable": False,
+            "distance_km": None,
+            "eta_minutes": None,
+            "route_path": [],
+        }
+
+    route = get_route_details(
+        float(amb.current_lat),
+        float(amb.current_lng),
+        float(em.latitude),
+        float(em.longitude),
+    )
+    if not route:
+        return {
+            "reachable": False,
+            "distance_km": None,
+            "eta_minutes": None,
+            "route_path": [],
+        }
+
+    eta = estimate_eta_minutes(route["distance_km"])
+    return {
+        "reachable": True,
+        "distance_km": route["distance_km"],
+        "eta_minutes": eta,
+        "route_path": route["path"],
+    }
+
+
 @router.get("/my-active")
 def my_active_dispatch(user=Depends(require_role("driver"))):
     conn = get_connection()
@@ -223,7 +282,8 @@ def my_active_dispatch(user=Depends(require_role("driver"))):
         cursor.execute(
             """SELECT d.dispatch_id, d.status, d.route_distance_km, d.eta_minutes,
                       e.emergency_id, e.emergency_type, e.severity,
-                      e.latitude, e.longitude, e.address, a.plate_number
+                      e.latitude, e.longitude, e.address,
+                      a.plate_number, a.current_lat, a.current_lng
                FROM dispatches d
                JOIN emergencies e ON e.emergency_id = d.emergency_id
                JOIN ambulances a ON a.ambulance_id = d.ambulance_id
@@ -239,6 +299,17 @@ def my_active_dispatch(user=Depends(require_role("driver"))):
     if not r:
         return {"active": False}
 
+    amb_lat = float(r.current_lat) if r.current_lat is not None else None
+    amb_lng = float(r.current_lng) if r.current_lng is not None else None
+    emerg_lat = float(r.latitude)
+    emerg_lng = float(r.longitude)
+
+    route_path = None
+    if amb_lat is not None and amb_lng is not None:
+        route = get_route_details(amb_lat, amb_lng, emerg_lat, emerg_lng)
+        if route:
+            route_path = route["path"]
+
     return {
         "active": True,
         "dispatch_id": r.dispatch_id,
@@ -249,12 +320,56 @@ def my_active_dispatch(user=Depends(require_role("driver"))):
             "emergency_id": r.emergency_id,
             "emergency_type": r.emergency_type,
             "severity": r.severity,
-            "latitude": float(r.latitude),
-            "longitude": float(r.longitude),
+            "latitude": emerg_lat,
+            "longitude": emerg_lng,
             "address": r.address,
         },
         "plate_number": r.plate_number,
+        "ambulance_lat": amb_lat,
+        "ambulance_lng": amb_lng,
+        "route_path": route_path,
     }
+
+
+@router.get("/my-history")
+def my_dispatch_history(user=Depends(require_role("driver"))):
+    """Return past and current dispatches assigned to the signed-in driver."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT d.dispatch_id, d.status, d.route_distance_km, d.eta_minutes,
+                      d.assigned_at, d.arrived_at,
+                      e.emergency_id, e.emergency_type, e.severity, e.address,
+                      a.plate_number
+               FROM dispatches d
+               JOIN emergencies e ON e.emergency_id = d.emergency_id
+               JOIN ambulances a ON a.ambulance_id = d.ambulance_id
+               JOIN drivers dr ON dr.driver_id = a.driver_id
+               WHERE dr.user_id = ?
+               ORDER BY d.assigned_at DESC""",
+            user["user_id"],
+        )
+        rows = cursor.fetchall()
+    finally:
+        conn.close()
+
+    return [
+        {
+            "dispatch_id": r.dispatch_id,
+            "status": r.status,
+            "distance_km": float(r.route_distance_km) if r.route_distance_km is not None else None,
+            "eta_minutes": r.eta_minutes,
+            "assigned_at": str(r.assigned_at),
+            "arrived_at": str(r.arrived_at) if r.arrived_at is not None else None,
+            "emergency_id": r.emergency_id,
+            "emergency_type": r.emergency_type,
+            "severity": r.severity,
+            "address": r.address,
+            "plate_number": r.plate_number,
+        }
+        for r in rows
+    ]
 
 
 @router.patch("/{dispatch_id}/driver-status")

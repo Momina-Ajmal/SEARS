@@ -191,9 +191,14 @@ function renderTripMap(d) {
       fillOpacity: 0.9,
     }).bindPopup("Emergency: " + esc(e.emergency_type)).addTo(tripLayer);
 
-    const driverCoords = getSavedDriverCoords();
-    if (driverCoords) {
-      const ambPoint = [driverCoords.lat, driverCoords.lng];
+    const ambPoint = d.ambulance_lat != null && d.ambulance_lng != null
+      ? [d.ambulance_lat, d.ambulance_lng]
+      : (() => {
+          const saved = getSavedDriverCoords();
+          return saved ? [saved.lat, saved.lng] : null;
+        })();
+
+    if (ambPoint) {
       L.circleMarker(ambPoint, {
         radius: 9,
         color: "#0052CC",
@@ -201,8 +206,11 @@ function renderTripMap(d) {
         fillOpacity: 0.9,
       }).bindPopup("Ambulance " + esc(d.plate_number)).addTo(tripLayer);
 
-      L.polyline([ambPoint, emergPoint], { color: "#0052CC", weight: 4, opacity: 0.85 }).addTo(tripLayer);
-      tripMap.fitBounds([ambPoint, emergPoint], { padding: [50, 50] });
+      const lineCoords = Array.isArray(d.route_path) && d.route_path.length >= 2
+        ? d.route_path
+        : [ambPoint, emergPoint];
+      L.polyline(lineCoords, { color: "#0052CC", weight: 4, opacity: 0.88 }).addTo(tripLayer);
+      tripMap.fitBounds(lineCoords, { padding: [50, 50] });
     } else {
       tripMap.setView(emergPoint, 14);
       emergMarker.openPopup();
@@ -210,33 +218,33 @@ function renderTripMap(d) {
   }, 60);
 }
 
-function renderHistoryEmptyState() {
-  document.getElementById("driverHistoryBody").innerHTML = renderEmptyState(
-    "Trip history endpoint not available",
-    "The backend does not provide a driver-accessible history route yet (dispatches history is restricted to dispatchers and admins)."
-  );
+async function loadTripHistory() {
+  const body = document.getElementById("driverHistoryBody");
+  body.innerHTML = renderLoadingRow(7, "Loading trip history...");
+  clearFlash("historyMsg");
+  try {
+    const list = listOf(await api("/api/dispatches/my-history"), "dispatches");
+    if (!list.length) {
+      body.innerHTML = renderEmptyRow(7, "No completed or past trips yet.");
+      return;
+    }
+    body.innerHTML = list.map((h) => `<tr>
+      <td>#${esc(h.dispatch_id)}</td>
+      <td>#${esc(h.emergency_id)} ${esc(h.emergency_type)}<br><span class="muted-text">${esc(h.address || "Pinned GPS")}</span></td>
+      <td>${severityBadge(h.severity)}</td>
+      <td>${esc(h.plate_number)}</td>
+      <td>${h.distance_km == null ? "-" : esc(h.distance_km) + " km"}</td>
+      <td>${statusBadge(h.status)}</td>
+      <td>${esc(fmtTime(h.assigned_at))}</td>
+    </tr>`).join("");
+  } catch (err) {
+    body.innerHTML = `<tr><td colspan="7">${renderErrorState(err.message)}</td></tr>`;
+    flash("historyMsg", err.message, false);
+  }
 }
 
 function renderDriverProfile() {
-  const name = localStorage.getItem("sears_name") || "Driver";
-  const userId = localStorage.getItem("sears_user_id") || "Not cached (re-login to view)";
-  document.getElementById("driverProfileBody").innerHTML = `
-    <div class="form-row">
-      <div class="form-field">
-        <label class="form-label">First Name</label>
-        <input class="form-input" value="${esc(name)}" readonly>
-      </div>
-      <div class="form-field">
-        <label class="form-label">Role</label>
-        <input class="form-input" value="Ambulance Driver" readonly>
-      </div>
-    </div>
-    <div class="form-field">
-      <label class="form-label">User ID</label>
-      <input class="form-input" value="${esc(userId)}" readonly>
-    </div>
-    <p class="muted-text">Licence number and full contact profile require a dedicated profile read endpoint.</p>
-  `;
+  loadProfileCard("driverProfileBody", "Ambulance Driver");
 }
 
 // Event handlers
@@ -251,6 +259,7 @@ document.getElementById("tripNextBtn").addEventListener("click", async (e) => {
     await api("/api/dispatches/" + activeDispatch.dispatch_id + "/driver-status", "PATCH", { status: next });
     flash("msg", "Trip status updated to " + next.replace("_", " ") + ".", true);
     await loadActiveTrip();
+    loadTripHistory();
   } catch (err) {
     flash("msg", err.message, false);
     btn.disabled = false;
@@ -258,10 +267,11 @@ document.getElementById("tripNextBtn").addEventListener("click", async (e) => {
 });
 
 document.getElementById("reportProblemBtn").addEventListener("click", () => {
-  flash("msg", "Problem reporting is not connected yet because no incident-report API endpoint exists. Please contact your dispatcher directly.", false);
+  flash("msg", "Incident reporting is not enabled yet. Please contact Dispatch Control directly by phone or radio.", false);
 });
 
 document.getElementById("refreshTripBtn").addEventListener("click", loadActiveTrip);
+document.getElementById("refreshHistoryBtn").addEventListener("click", loadTripHistory);
 
 document.getElementById("gpsBtn").addEventListener("click", () => {
   clearFlash("msg2");
@@ -303,7 +313,7 @@ document.getElementById("sendLocBtn").addEventListener("click", async (e) => {
 });
 
 // Initial loads + 10s polling
-renderHistoryEmptyState();
+loadTripHistory();
 renderDriverProfile();
 loadActiveTrip();
 setInterval(loadActiveTrip, 10000);

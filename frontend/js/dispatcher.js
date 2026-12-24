@@ -34,13 +34,14 @@ const fleetLayer = L.layerGroup().addTo(fleetMap);
 
 let previewMap = null;
 let previewLayer = null;
+let previewRequestSeq = 0;
 
 let queueItems = [];
 let ambulancesList = [];
 let driversList = [];
 let selectedEmergencyId = null;
 
-// Straight-line Haversine distance in km for map previews.
+// Approximate distance in km between two GPS points for quick card sorting.
 function haversineKm(lat1, lng1, lat2, lng2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
   const r = 6371;
@@ -143,7 +144,7 @@ function renderPendingCards() {
       <div class="dispatch-item-top">
         <h4 class="dispatch-item-title">#${esc(e.emergency_id)} ${esc(e.emergency_type)}</h4>
         <div class="inline-actions">
-          ${badge("Rank #" + e.rank, "badge--blue")}
+          ${badge("Priority #" + e.rank, "badge--blue")}
           ${severityBadge(e.severity)}
         </div>
       </div>
@@ -178,10 +179,10 @@ function renderDriverCards() {
 
   box.innerHTML = available.map((a) => {
     const hasGps = a.current_lat != null && a.current_lng != null;
-    let distNote = "GPS location not reported yet";
+    let distNote = "GPS signal unavailable";
     if (hasGps && selected) {
       const km = haversineKm(a.current_lat, a.current_lng, selected.latitude, selected.longitude);
-      distNote = "~" + km.toFixed(1) + " km straight-line";
+      distNote = "~" + km.toFixed(1) + " km est. distance";
     }
     const phone = a.driver_id ? driverPhoneMap.get(a.driver_id) : null;
 
@@ -304,7 +305,7 @@ function openRoutePreview(ambulanceId) {
     "Route Preview — Request #" + emergency.emergency_id + " → " + driverTitle;
 
   document.getElementById("modalRequestDetails").innerHTML = `
-    <span class="route-kv-label">Request ID</span><span class="route-kv-value">#${esc(emergency.emergency_id)} (Rank #${esc(emergency.rank)})</span>
+    <span class="route-kv-label">Request ID</span><span class="route-kv-value">#${esc(emergency.emergency_id)} (Priority #${esc(emergency.rank)})</span>
     <span class="route-kv-label">Emergency</span><span class="route-kv-value">${esc(emergency.emergency_type)}</span>
     <span class="route-kv-label">Severity</span><span class="route-kv-value">${severityBadge(emergency.severity)}</span>
     <span class="route-kv-label">Caller</span><span class="route-kv-value">${esc(emergency.citizen_name)} (${esc(emergency.citizen_phone)})</span>
@@ -315,36 +316,36 @@ function openRoutePreview(ambulanceId) {
     <span class="route-kv-label">Driver</span><span class="route-kv-value">${esc(ambulance.driver_name || "No driver linked")}</span>
     <span class="route-kv-label">Ambulance</span><span class="route-kv-value">${esc(ambulance.plate_number)}${ambulance.model ? " (" + esc(ambulance.model) + ")" : ""}</span>
     <span class="route-kv-label">Status</span><span class="route-kv-value">${statusBadge(ambulance.status)}</span>
-    <span class="route-kv-label">Est. Distance</span><span class="route-kv-value">${distKm == null ? "Unknown (no GPS)" : distKm.toFixed(1) + " km (straight-line preview)"}</span>
+    <span class="route-kv-label">Est. Distance</span><span class="route-kv-value" id="modalPreviewDistance">${distKm == null ? "Unknown (no GPS)" : distKm.toFixed(1) + " km (calculating route...)"}</span>
   `;
 
   const checks = [];
   checks.push(emergency.rank === 1
-    ? `<li class="route-check-ok">&#10003; Top priority request (Rank #1)</li>`
-    : `<li class="route-check-warn">! Rank #${esc(emergency.rank)} selected — auto-dispatch sends Rank #1 first</li>`);
+    ? `<li class="route-check-ok">&#10003; Highest urgency request (#1)</li>`
+    : `<li class="route-check-warn">! Case #${esc(emergency.rank)} selected &mdash; system dispatches priority #1 first</li>`);
   checks.push(ambulance.status === "available"
     ? `<li class="route-check-ok">&#10003; Ambulance status is available</li>`
     : `<li class="route-check-fail">&#10007; Ambulance is ${esc(ambulance.status)}</li>`);
   checks.push(hasGps
-    ? `<li class="route-check-ok">&#10003; GPS coordinates known</li>`
-    : `<li class="route-check-fail">&#10007; Ambulance GPS missing (auto-dispatch skips units without GPS)</li>`);
+    ? `<li class="route-check-ok">&#10003; GPS signal active</li>`
+    : `<li class="route-check-fail">&#10007; Ambulance GPS signal unavailable</li>`);
   if (nearest && nearest.ambulance_id !== ambulance.ambulance_id) {
-    checks.push(`<li class="route-check-warn">! Note: ${esc(nearest.plate_number)} is closer — auto-dispatch picks the nearest reachable unit via Dijkstra</li>`);
+    checks.push(`<li class="route-check-warn">! Unit ${esc(nearest.plate_number)} is closer to this location</li>`);
   }
 
   document.getElementById("modalChecks").innerHTML = checks.join("");
 
   document.getElementById("previewFloatCard").innerHTML = `
     <div style="font-weight:700;margin-bottom:6px;color:var(--color-text)">SEARS &mdash; Route Info</div>
-    <div class="route-float-row"><span>Preview Distance</span><span>${distKm == null ? "N/A" : distKm.toFixed(1) + " km"}</span></div>
-    <div class="route-float-row"><span>Est. Time</span><span>${etaMin == null ? "N/A" : "~" + etaMin + " min"}</span></div>
+    <div class="route-float-row"><span>Route Distance</span><span id="previewFloatDist">${distKm == null ? "N/A" : "~" + distKm.toFixed(1) + " km"}</span></div>
+    <div class="route-float-row"><span>Est. ETA</span><span id="previewFloatEta">${etaMin == null ? "N/A" : "~" + etaMin + " min"}</span></div>
     <div class="route-float-row"><span>Ambulance</span><span>${esc(ambulance.plate_number)}</span></div>
     <div class="route-float-row"><span>Destination</span><span>${esc(emergency.address || "Pinned GPS")}</span></div>
   `;
 
   openModal("routeModal");
 
-  setTimeout(() => {
+  function drawPreviewMap(pathPoints) {
     if (!previewMap) {
       previewMap = makeMap("previewMap");
       previewLayer = L.layerGroup().addTo(previewMap);
@@ -369,35 +370,43 @@ function openRoutePreview(ambulanceId) {
         fillOpacity: 0.9,
       }).bindPopup("Ambulance " + esc(ambulance.plate_number)).addTo(previewLayer);
 
-      L.polyline([ambPoint, emergPoint], { color: "#0052CC", weight: 4, opacity: 0.85 }).addTo(previewLayer);
-      previewMap.fitBounds([ambPoint, emergPoint], { padding: [45, 45] });
+      const lineCoords = Array.isArray(pathPoints) && pathPoints.length >= 2
+        ? pathPoints
+        : [ambPoint, emergPoint];
+      L.polyline(lineCoords, { color: "#0052CC", weight: 4, opacity: 0.88 }).addTo(previewLayer);
+      previewMap.fitBounds(lineCoords, { padding: [45, 45] });
     } else {
       previewMap.setView(emergPoint, 14);
       emergMarker.openPopup();
     }
-  }, 80);
+  }
+
+  setTimeout(() => drawPreviewMap(null), 80);
+
+  if (hasGps) {
+    const reqSeq = ++previewRequestSeq;
+    api("/api/dispatches/preview?emergency_id=" + emergency.emergency_id + "&ambulance_id=" + ambulance.ambulance_id)
+      .then((preview) => {
+        if (reqSeq !== previewRequestSeq) return;
+        if (!document.getElementById("routeModal").classList.contains("is-open")) return;
+        const distEl = document.getElementById("modalPreviewDistance");
+        const floatDistEl = document.getElementById("previewFloatDist");
+        const floatEtaEl = document.getElementById("previewFloatEta");
+        if (preview.reachable) {
+          if (distEl) distEl.textContent = preview.distance_km + " km (road route)";
+          if (floatDistEl) floatDistEl.textContent = preview.distance_km + " km";
+          if (floatEtaEl) floatEtaEl.textContent = "~" + preview.eta_minutes + " min";
+          drawPreviewMap(preview.route_path);
+        } else if (distEl) {
+          distEl.textContent = "Outside road coverage";
+        }
+      })
+      .catch(() => { /* fallback straight preview already rendered */ });
+  }
 }
 
 function renderProfile() {
-  const name = localStorage.getItem("sears_name") || "Dispatcher";
-  const userId = localStorage.getItem("sears_user_id") || "Not cached (re-login to view)";
-  document.getElementById("dispatcherProfileBody").innerHTML = `
-    <div class="form-row">
-      <div class="form-field">
-        <label class="form-label">First Name</label>
-        <input class="form-input" value="${esc(name)}" readonly>
-      </div>
-      <div class="form-field">
-        <label class="form-label">Role</label>
-        <input class="form-input" value="Dispatcher" readonly>
-      </div>
-    </div>
-    <div class="form-field">
-      <label class="form-label">User ID</label>
-      <input class="form-input" value="${esc(userId)}" readonly>
-    </div>
-    <p class="muted-text">Full user profile fields require a dedicated profile read endpoint in the backend.</p>
-  `;
+  loadProfileCard("dispatcherProfileBody", "Dispatcher");
 }
 
 // Event handlers

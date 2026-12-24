@@ -79,3 +79,60 @@ function closeModal(modalId) {
     lastFocusedBeforeModal.focus();
   }
 }
+
+// Fetch and render the signed-in user's full profile card.
+async function loadProfileCard(containerId, roleLabel) {
+  const box = document.getElementById(containerId);
+  if (!box) return;
+  box.innerHTML = renderLoadingState("Loading profile...");
+
+  try {
+    const u = await api("/api/auth/me");
+    const licenceField = u.license_number
+      ? `<div class="form-field">
+          <label class="form-label">Licence Number</label>
+          <input class="form-input" value="${esc(u.license_number)}" readonly>
+        </div>`
+      : "";
+
+    box.innerHTML = `
+      <div class="form-row">
+        <div class="form-field">
+          <label class="form-label">First Name</label>
+          <input class="form-input" value="${esc(u.first_name)}" readonly>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Last Name</label>
+          <input class="form-input" value="${esc(u.last_name)}" readonly>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label class="form-label">Username</label>
+          <input class="form-input" value="${esc(u.username)}" readonly>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Role</label>
+          <input class="form-input" value="${esc(roleLabel)}" readonly>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label class="form-label">Email Address</label>
+          <input class="form-input" value="${esc(u.email)}" readonly>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Phone Number</label>
+          <input class="form-input" value="${esc(u.phone_number)}" readonly>
+        </div>
+      </div>
+      ${licenceField}
+      <div class="form-field" style="margin-bottom:0">
+        <label class="form-label">Member Since</label>
+        <input class="form-input" value="${esc(fmtTime(u.created_at))}" readonly>
+      </div>
+    `;
+  } catch (err) {
+    box.innerHTML = renderErrorState(err.message);
+  }
+}
