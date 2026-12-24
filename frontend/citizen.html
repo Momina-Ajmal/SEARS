@@ -1,159 +1,229 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SEARS Citizen</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="css/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SEARS | Patient Dashboard</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/driver.css">
 </head>
 <body>
-<div class="wrap">
-  <div class="card">
-    <h2>Report an emergency</h2>
-    <p class="sub">Click the map to mark where the ambulance should go, or use your current location.</p>
-    <div id="msg" class="msg"></div>
-    <div id="map" class="map"></div>
-
-    <form id="f">
-      <div class="row">
-        <div><label for="lat">Latitude</label><input id="lat" readonly placeholder="Click the map"></div>
-        <div><label for="lng">Longitude</label><input id="lng" readonly placeholder="Click the map"></div>
-        <button type="button" id="gps" class="b2" style="align-self:flex-end">Use my location</button>
-      </div>
-
-      <div class="row">
-        <div>
-          <label for="type">What happened</label>
-          <select id="type">
-            <option>Heart attack</option>
-            <option>Breathing problem</option>
-            <option>Road accident</option>
-            <option>Serious injury</option>
-            <option>Stroke</option>
-            <option>Burns</option>
-            <option>Other medical emergency</option>
-          </select>
-        </div>
-        <div>
-          <label for="severity">How serious is it</label>
-          <select id="severity">
-            <option value="5">5 - Life threatening</option>
-            <option value="4">4 - Very serious</option>
-            <option value="3" selected>3 - Serious</option>
-            <option value="2">2 - Minor</option>
-            <option value="1">1 - Not urgent</option>
-          </select>
+  <div id="pageContent">
+    <!-- Dashboard overview (Screenshot 6) -->
+    <section id="view-dashboard" class="view-section is-active" aria-labelledby="patientBannerTitle">
+      <div class="welcome-banner welcome-banner--patient">
+        <div class="card-header" style="margin-bottom:0">
+          <div>
+            <h2 class="welcome-banner-title" id="patientBannerTitle">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2L4 5v6.5c0 5.2 3.4 9.9 8 11.5 4.6-1.6 8-6.3 8-11.5V5l-8-3z"/>
+                <path d="M12 8v8M8 12h8"/>
+              </svg>
+              <span>Welcome back, <span id="patientWelcomeName">Patient</span>!</span>
+            </h2>
+            <p class="welcome-banner-sub">Request an ambulance and monitor your emergency requests from here.</p>
+          </div>
+          <button type="button" class="btn" id="quickReportBtn" style="background:#FFFFFF;color:var(--color-primary)">
+            + Report Emergency
+          </button>
         </div>
       </div>
 
-      <label for="address">Address or landmark</label>
-      <input id="address" maxlength="255" placeholder="Street, area, nearby landmark">
+      <div id="dashMsg" class="msg" role="alert" aria-live="polite"></div>
 
-      <label for="desc">Details for the crew</label>
-      <textarea id="desc" rows="3" maxlength="500" placeholder="Number of patients, age, symptoms"></textarea>
+      <div class="stat-grid">
+        <article class="stat-card stat-card--blue">
+          <div class="stat-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+          </div>
+          <p class="stat-label">Total Requests</p>
+          <p class="stat-value" id="statTotalRequests">-</p>
+        </article>
 
-      <p><button id="go">Request an ambulance</button></p>
-    </form>
+        <article class="stat-card stat-card--orange">
+          <div class="stat-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 10H6M8 8v4"/><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+          </div>
+          <p class="stat-label">Active / En Route</p>
+          <p class="stat-value" id="statActiveRequests">-</p>
+        </article>
+
+        <article class="stat-card stat-card--green">
+          <div class="stat-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </div>
+          <p class="stat-label">Completed</p>
+          <p class="stat-value" id="statCompletedRequests">-</p>
+        </article>
+
+        <article class="stat-card stat-card--red">
+          <div class="stat-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
+          <p class="stat-label">Urgent</p>
+          <p class="stat-value" id="statUrgentRequests">-</p>
+        </article>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Recent Requests</h3>
+            <p class="card-sub" style="margin:2px 0 0">All Recent Emergency Requests</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="refreshDashBtn">Refresh</button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Request ID</th>
+                <th>Emergency Type</th>
+                <th>Priority</th>
+                <th>Address</th>
+                <th>Status</th>
+                <th>Date</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="recentRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full My Requests table -->
+    <section id="view-requests" class="view-section" aria-labelledby="myRequestsTitle">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" id="myRequestsTitle">My Emergency Requests</h2>
+            <p class="card-sub">Refreshes automatically every 10 seconds.</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="requestsReportBtn">+ Report Emergency</button>
+        </div>
+        <div id="msg2" class="msg" role="alert" aria-live="polite"></div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Type</th>
+                <th>Severity</th>
+                <th>Status</th>
+                <th>Address</th>
+                <th>Reported</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Track Request status timeline + pin map -->
+    <section id="view-track" class="view-section" aria-labelledby="trackTitle">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" id="trackTitle">Track Emergency Request</h2>
+            <p class="card-sub">Live status updates from dispatch and responding ambulance crew.</p>
+          </div>
+          <div class="form-field" style="margin:0;min-width:220px">
+            <label class="form-label" for="trackSelect" style="margin-bottom:4px">Select Request</label>
+            <select class="form-select" id="trackSelect"></select>
+          </div>
+        </div>
+        <div id="trackBody"></div>
+        <div class="map-frame" id="trackMapWrap" style="margin-top:16px;display:none">
+          <div id="trackMap" class="map"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Report an Emergency map + form -->
+    <section id="view-report" class="view-section" aria-labelledby="reportTitle">
+      <div class="card">
+        <h2 class="card-title" id="reportTitle">Report an Emergency</h2>
+        <p class="card-sub">Click the map to mark where the ambulance should go, or use your current location.</p>
+        <div id="msg" class="msg" role="alert" aria-live="polite"></div>
+
+        <div class="map-frame" style="margin-bottom:16px">
+          <div id="map" class="map"></div>
+        </div>
+
+        <form id="f">
+          <div class="form-row">
+            <div class="form-field">
+              <label class="form-label" for="lat">Latitude</label>
+              <input class="form-input" id="lat" readonly placeholder="Click the map">
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="lng">Longitude</label>
+              <input class="form-input" id="lng" readonly placeholder="Click the map">
+            </div>
+          </div>
+
+          <div class="form-field">
+            <button type="button" id="gps" class="btn btn-secondary">Use My Current Location</button>
+          </div>
+
+          <div class="form-row">
+            <div class="form-field">
+              <label class="form-label" for="type">What happened</label>
+              <select class="form-select" id="type">
+                <option>Heart attack</option>
+                <option>Breathing problem</option>
+                <option>Road accident</option>
+                <option>Serious injury</option>
+                <option>Stroke</option>
+                <option>Burns</option>
+                <option>Other medical emergency</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="severity">How serious is it</label>
+              <select class="form-select" id="severity">
+                <option value="5">5 - Life threatening</option>
+                <option value="4">4 - Very serious</option>
+                <option value="3" selected>3 - Serious</option>
+                <option value="2">2 - Minor</option>
+                <option value="1">1 - Not urgent</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="address">Address or landmark</label>
+            <input class="form-input" id="address" maxlength="255" placeholder="Street, area, nearby landmark">
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="desc">Details for the crew</label>
+            <textarea class="form-textarea" id="desc" rows="3" maxlength="500" placeholder="Number of patients, age, symptoms"></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="go">Request an Ambulance</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Patient Profile view -->
+    <section id="view-profile" class="view-section" aria-labelledby="patientProfileTitle">
+      <div class="card">
+        <h2 class="card-title" id="patientProfileTitle">My Profile</h2>
+        <p class="card-sub">Current authenticated patient session details.</p>
+        <div id="patientProfileBody"></div>
+      </div>
+    </section>
   </div>
 
-  <div class="card">
-    <h2>My emergencies</h2>
-    <p class="sub">This list refreshes every 10 seconds.</p>
-    <div id="msg2" class="msg"></div>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>#</th><th>Type</th><th>Severity</th><th>Status</th><th>Address</th><th>Reported</th><th></th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </div>
-  </div>
-</div>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="js/api.js"></script>
-<script>
-requireRole("citizen");
-mountHeader("Citizen");
-
-const map = makeMap("map");
-let pin = null;
-
-function setPoint(lat, lng) {
-  document.getElementById("lat").value = lat.toFixed(6);
-  document.getElementById("lng").value = lng.toFixed(6);
-  if (pin) pin.setLatLng([lat, lng]); else pin = L.marker([lat, lng]).addTo(map);
-}
-map.on("click", (e) => setPoint(e.latlng.lat, e.latlng.lng));
-
-document.getElementById("gps").onclick = () => {
-  if (!navigator.geolocation) return flash("msg", "This browser cannot read your location. Click the map instead.", false);
-  navigator.geolocation.getCurrentPosition(
-    (p) => { setPoint(p.coords.latitude, p.coords.longitude); map.setView([p.coords.latitude, p.coords.longitude], 15); },
-    () => flash("msg", "Location was blocked. Click the map to choose the spot.", false)
-  );
-};
-
-document.getElementById("f").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  clearFlash("msg");
-  const lat = parseFloat(document.getElementById("lat").value);
-  const lng = parseFloat(document.getElementById("lng").value);
-  if (isNaN(lat) || isNaN(lng)) return flash("msg", "Click the map to choose the emergency location first.", false);
-
-  const go = document.getElementById("go");
-  go.disabled = true;
-  try {
-    const d = await api("/api/emergencies/", "POST", {
-      emergency_type: document.getElementById("type").value,
-      description: document.getElementById("desc").value.trim() || null,
-      severity: parseInt(document.getElementById("severity").value, 10),
-      latitude: lat,
-      longitude: lng,
-      address: document.getElementById("address").value.trim() || null,
-    });
-    flash("msg", "Emergency #" + d.emergency_id + " reported. A dispatcher will assign an ambulance.", true);
-    document.getElementById("desc").value = "";
-    load();
-  } catch (err) {
-    flash("msg", err.message, false);
-  }
-  go.disabled = false;
-});
-
-async function load() {
-  try {
-    const list = await api("/api/emergencies/my");
-    document.getElementById("rows").innerHTML = list.length
-      ? list.map((r) => `<tr>
-          <td>${r.emergency_id}</td>
-          <td>${esc(r.emergency_type)}</td>
-          <td>${badge(r.severity, "s" + r.severity)}</td>
-          <td>${badge(r.status.replace("_", " "), r.status)}</td>
-          <td>${esc(r.address || "")}</td>
-          <td>${fmtTime(r.created_at)}</td>
-          <td>${r.status === "pending" ? `<button class="sm b2" data-cancel="${r.emergency_id}">Cancel</button>` : ""}</td>
-        </tr>`).join("")
-      : `<tr><td colspan="7" class="empty">You have not reported any emergency yet.</td></tr>`;
-  } catch (err) {
-    flash("msg2", err.message, false);
-  }
-}
-
-document.getElementById("rows").addEventListener("click", async (e) => {
-  const id = e.target.dataset.cancel;
-  if (!id || !confirm("Cancel emergency #" + id + "?")) return;
-  try {
-    await api("/api/emergencies/" + id + "/cancel", "PATCH");
-    clearFlash("msg2");
-    load();
-  } catch (err) {
-    flash("msg2", err.message, false);
-  }
-});
-
-load();
-setInterval(load, 10000);
-</script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/shell.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/citizen.js"></script>
 </body>
 </html>

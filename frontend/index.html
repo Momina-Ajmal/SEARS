@@ -1,11 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta http-equiv="refresh" content="0; url=login.html">
-<title>SEARS</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SEARS</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<p><a href="login.html">Continue to SEARS</a></p>
+  <main class="state-box" style="min-height:100vh">
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="state-box-title">Opening SEARS...</p>
+    <p class="state-box-text"><a href="login.html">Continue to Sign In</a></p>
+  </main>
+  <script src="js/api.js"></script>
+  <script>
+    const token = localStorage.getItem("sears_token");
+    const role = localStorage.getItem("sears_role");
+    location.replace(token && HOME_PAGE[role] ? HOME_PAGE[role] : "login.html");
+  </script>
 </body>
 </html>

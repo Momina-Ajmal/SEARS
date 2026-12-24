@@ -1,118 +1,130 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SEARS Driver</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="css/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SEARS | Driver Dashboard</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/driver.css">
 </head>
 <body>
-<div class="wrap">
-  <div class="card">
-    <h2>Your current job</h2>
-    <p class="sub">This refreshes every 10 seconds.</p>
-    <div id="msg" class="msg"></div>
-    <div id="job"><p class="empty">Loading...</p></div>
-    <div id="map" class="map" style="display:none"></div>
+  <div id="pageContent">
+    <!-- Active Trip view (Screenshot 3) -->
+    <section id="view-trip" class="view-section is-active" aria-labelledby="activeTripTitle">
+      <div class="card-header" style="margin-bottom:14px">
+        <h2 class="page-section-title" id="activeTripTitle" style="margin:0">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0052CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 10H6M8 8v4"/><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
+            <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>
+            <circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>
+          </svg>
+          <span>Active Trip</span>
+        </h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="refreshTripBtn">Refresh</button>
+      </div>
+
+      <div id="urgentBanner" class="urgent-banner" style="display:none" role="status">
+        <span>&#9889; URGENT EMERGENCY &mdash; Handle with priority.</span>
+      </div>
+
+      <div id="msg" class="msg" role="alert" aria-live="polite"></div>
+
+      <div id="tripLoading"></div>
+      <div id="tripEmpty" class="card" style="display:none"></div>
+
+      <div id="tripLayout" class="grid-sidebar-map" style="display:none">
+        <div>
+          <!-- Orange top-bordered Request Details card -->
+          <div class="card card--accent-orange">
+            <h3 class="card-title">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FB923C" stroke-width="2" aria-hidden="true">
+                <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/>
+              </svg>
+              <span>Request Details</span>
+            </h3>
+            <div class="trip-kv-grid" id="tripDetailsGrid"></div>
+          </div>
+
+          <!-- Green top-bordered Ambulance Status card -->
+          <div class="card card--accent-green">
+            <div class="card-header" style="margin-bottom:8px">
+              <h3 class="card-title">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2" aria-hidden="true">
+                  <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                </svg>
+                <span>Ambulance Status</span>
+              </h3>
+              <span class="badge badge--blue" id="tripPlateBadge">-</span>
+            </div>
+            <p class="muted-text" id="tripStatusLabel" style="margin:0 0 8px">Status: -</p>
+            <div class="progress-track" aria-label="Trip progress">
+              <div class="progress-fill" id="tripProgressBar" style="width:0%"></div>
+            </div>
+            <p class="muted-text" id="tripProgressPct" style="margin:6px 0 0;text-align:right;font-weight:700;color:var(--color-green-dark)">0%</p>
+          </div>
+
+          <!-- Two action buttons matching Screenshot 3 -->
+          <div class="trip-actions-row" id="tripActionsRow">
+            <button type="button" class="btn btn-success-soft" id="tripNextBtn">Start Trip</button>
+            <button type="button" class="btn btn-danger-soft" id="reportProblemBtn">Report Problem</button>
+          </div>
+          <p class="muted-text" id="tripActionNote" style="margin:8px 0 0"></p>
+        </div>
+
+        <!-- Right column: Large Leaflet map + floating Live Trip card -->
+        <div class="map-frame">
+          <div id="tripMap" class="map map--tall"></div>
+          <div class="map-float-card" id="tripFloatCard"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Share Ambulance Location view -->
+    <section id="view-location" class="view-section" aria-labelledby="shareLocTitle">
+      <div class="card">
+        <h2 class="card-title" id="shareLocTitle">Share Your Ambulance Location</h2>
+        <p class="card-sub">Use browser GPS or enter coordinates to update your ambulance position on the dispatch map.</p>
+        <div id="msg2" class="msg" role="alert" aria-live="polite"></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label class="form-label" for="lat">Latitude</label>
+            <input class="form-input" id="lat" value="31.5204">
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="lng">Longitude</label>
+            <input class="form-input" id="lng" value="74.3587">
+          </div>
+        </div>
+        <div class="inline-actions">
+          <button type="button" class="btn btn-secondary" id="gpsBtn">Use GPS</button>
+          <button type="button" class="btn btn-primary" id="sendLocBtn">Send Location</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trip History view (honest empty state) -->
+    <section id="view-history" class="view-section" aria-labelledby="driverHistoryTitle">
+      <div class="card">
+        <h2 class="card-title" id="driverHistoryTitle">Trip History</h2>
+        <div id="driverHistoryBody"></div>
+      </div>
+    </section>
+
+    <!-- Driver Profile view -->
+    <section id="view-profile" class="view-section" aria-labelledby="driverProfileTitle">
+      <div class="card">
+        <h2 class="card-title" id="driverProfileTitle">My Profile</h2>
+        <p class="card-sub">Current authenticated driver session details.</p>
+        <div id="driverProfileBody"></div>
+      </div>
+    </section>
   </div>
 
-  <div class="card">
-    <h2>Share your ambulance location</h2>
-    <p class="sub">Use GPS, or type coordinates to simulate a position.</p>
-    <div id="msg2" class="msg"></div>
-    <div class="row">
-      <div><label for="lat">Latitude</label><input id="lat" value="31.5204"></div>
-      <div><label for="lng">Longitude</label><input id="lng" value="74.3587"></div>
-    </div>
-    <p class="row">
-      <button id="gps" class="b2">Use GPS</button>
-      <button id="send">Send location</button>
-    </p>
-  </div>
-</div>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="js/api.js"></script>
-<script>
-requireRole("driver");
-mountHeader("Driver");
-
-let map = null, pin = null;
-
-async function load() {
-  try {
-    const d = await api("/api/dispatches/my-active");
-    const box = document.getElementById("job");
-    if (!d.active) {
-      box.innerHTML = `<p class="empty">No job right now. When a dispatcher assigns your ambulance, it appears here.</p>`;
-      document.getElementById("map").style.display = "none";
-      return;
-    }
-    const e = d.emergency;
-    let action = `<p class="muted">Arrived. The dispatcher will close this job.</p>`;
-    if (d.status === "assigned") action = `<button data-next="en_route">I am on my way</button>`;
-    if (d.status === "en_route") action = `<button class="good-btn" data-next="arrived">I have arrived</button>`;
-
-    box.innerHTML = `
-      <p><b>${esc(e.emergency_type)}</b> ${badge("severity " + e.severity, "s" + e.severity)} ${badge(d.status.replace("_", " "), d.status)}</p>
-      <p>${esc(e.address || "No address given")}</p>
-      <p class="muted">Ambulance ${esc(d.plate_number)}. Road distance ${d.distance_km == null ? "unknown" : d.distance_km + " km"},
-      about ${d.eta_minutes == null ? "unknown" : d.eta_minutes + " min"}.</p>
-      <p data-id="${d.dispatch_id}">${action}</p>`;
-
-    const mapEl = document.getElementById("map");
-    mapEl.style.display = "block";
-    if (!map) map = makeMap("map");
-    map.invalidateSize();
-    if (pin) pin.setLatLng([e.latitude, e.longitude]); else pin = L.marker([e.latitude, e.longitude]).addTo(map);
-    map.setView([e.latitude, e.longitude], 14);
-  } catch (err) {
-    flash("msg", err.message, false);
-  }
-}
-
-document.getElementById("job").addEventListener("click", async (e) => {
-  const next = e.target.dataset.next;
-  if (!next) return;
-  const id = e.target.closest("p").dataset.id;
-  e.target.disabled = true;
-  try {
-    await api("/api/dispatches/" + id + "/driver-status", "PATCH", { status: next });
-    clearFlash("msg");
-    load();
-  } catch (err) {
-    flash("msg", err.message, false);
-    e.target.disabled = false;
-  }
-});
-
-document.getElementById("gps").onclick = () => {
-  if (!navigator.geolocation) return flash("msg2", "This browser cannot read your location.", false);
-  navigator.geolocation.getCurrentPosition(
-    (p) => {
-      document.getElementById("lat").value = p.coords.latitude.toFixed(6);
-      document.getElementById("lng").value = p.coords.longitude.toFixed(6);
-    },
-    () => flash("msg2", "Location was blocked. Type the coordinates instead.", false)
-  );
-};
-
-document.getElementById("send").onclick = async () => {
-  clearFlash("msg2");
-  const latitude = parseFloat(document.getElementById("lat").value);
-  const longitude = parseFloat(document.getElementById("lng").value);
-  if (isNaN(latitude) || isNaN(longitude)) return flash("msg2", "Enter a valid latitude and longitude.", false);
-  try {
-    await api("/api/tracking/location", "POST", { latitude, longitude });
-    flash("msg2", "Location sent.", true);
-  } catch (err) {
-    flash("msg2", err.message, false);
-  }
-};
-
-load();
-setInterval(load, 10000);
-</script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/shell.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/driver.js"></script>
 </body>
 </html>

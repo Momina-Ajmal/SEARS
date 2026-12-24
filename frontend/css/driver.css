@@ -1,0 +1,76 @@
+/* Driver Active Trip card key-value layout and timeline styles. */
+
+.trip-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin-top: 10px;
+}
+
+.trip-kv-item {
+  min-width: 0;
+}
+
+.trip-kv-label {
+  font-size: 0.76rem;
+  color: var(--color-muted);
+  margin: 0 0 2px;
+}
+
+.trip-kv-value {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+  word-break: break-word;
+}
+
+.trip-actions-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.timeline-steps {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.timeline-step {
+  text-align: center;
+  padding: 10px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  font-size: 0.78rem;
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.timeline-step.is-done {
+  background: var(--color-green-soft);
+  border-color: #BBF7D0;
+  color: var(--color-green-dark);
+}
+
+.timeline-step.is-current {
+  background: var(--color-primary-soft);
+  border-color: #93C5FD;
+  color: var(--color-primary);
+}
+
+@media (max-width: 700px) {
+  .trip-actions-row,
+  .trip-kv-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .timeline-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
