@@ -4,72 +4,101 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEARS Administrator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div class="wrap">
-  <div class="card">
-    <h2>Accounts waiting for approval</h2>
-    <p class="sub">Drivers and dispatchers cannot log in until you approve them. Note the user ID to create a driver profile below.</p>
-    <div id="msg1" class="msg"></div>
-    <div class="scroll">
-      <table>
+<main id="views">
+
+  <section class="view" id="v-approvals">
+    <div class="card">
+      <h2>Accounts waiting for approval</h2>
+      <p class="sub">Drivers and dispatchers cannot log in until you approve them. Note the user ID to create a driver profile.</p>
+      <div class="scroll"><table>
         <thead><tr><th>User ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Username</th><th>Role</th><th>Registered</th><th></th></tr></thead>
         <tbody id="pending"></tbody>
-      </table>
+      </table></div>
     </div>
-  </div>
+  </section>
 
-  <div class="grid">
-    <div class="card">
-      <h2>Drivers</h2>
-      <div id="msg2" class="msg"></div>
-      <div class="scroll">
-        <table>
+  <section class="view" id="v-drivers">
+    <div class="cols2">
+      <div class="card">
+        <h2>Driver profiles</h2>
+        <div class="scroll"><table>
           <thead><tr><th>Driver ID</th><th>User ID</th><th>Licence</th></tr></thead>
           <tbody id="drivers"></tbody>
-        </table>
+        </table></div>
       </div>
-      <form id="driverForm">
-        <label for="duser">User ID of an approved driver</label>
-        <input id="duser" type="number" min="1" required>
-        <label for="dlic">Licence number</label>
-        <input id="dlic" maxlength="50" required>
-        <p><button>Create driver profile</button></p>
-      </form>
+      <div class="card">
+        <h2>Create a driver profile</h2><p class="sub">For an approved account with the driver role.</p>
+        <form id="driverForm">
+          <label for="duser">User ID</label><input id="duser" type="number" min="1" required>
+          <label for="dlic">Licence number</label><input id="dlic" maxlength="50" required>
+          <button class="wide">Create driver profile</button>
+        </form>
+      </div>
     </div>
+  </section>
 
-    <div class="card">
-      <h2>Ambulances</h2>
-      <div id="msg3" class="msg"></div>
-      <div class="scroll">
-        <table>
+  <section class="view" id="v-ambulances">
+    <div class="cols2">
+      <div class="card">
+        <h2>Ambulances</h2>
+        <div class="scroll"><table>
           <thead><tr><th>ID</th><th>Plate</th><th>Model</th><th>Driver ID</th><th>Status</th></tr></thead>
           <tbody id="ambulances"></tbody>
-        </table>
+        </table></div>
       </div>
-      <form id="ambForm">
-        <label for="plate">Plate number</label>
-        <input id="plate" maxlength="20" required>
-        <label for="model">Model</label>
-        <input id="model" maxlength="50">
-        <p><button>Add ambulance</button></p>
-      </form>
-      <form id="assignForm">
-        <div class="row">
-          <div><label for="aid">Ambulance ID</label><input id="aid" type="number" min="1" required></div>
-          <div><label for="did">Driver ID</label><input id="did" type="number" min="1" required></div>
+      <div>
+        <div class="card">
+          <h2>Add an ambulance</h2>
+          <form id="ambForm">
+            <label for="plate">Plate number</label><input id="plate" maxlength="20" required>
+            <label for="model">Model</label><input id="model" maxlength="50">
+            <button class="wide">Add ambulance</button>
+          </form>
         </div>
-        <p><button class="b2">Assign driver to ambulance</button></p>
-      </form>
+        <div class="card">
+          <h2>Assign a driver</h2>
+          <form id="assignForm">
+            <div class="row">
+              <div><label for="aid">Ambulance ID</label><input id="aid" type="number" min="1" required></div>
+              <div><label for="did">Driver ID</label><input id="did" type="number" min="1" required></div>
+            </div>
+            <button class="wide soft">Assign driver to ambulance</button>
+          </form>
+        </div>
+      </div>
     </div>
-  </div>
-</div>
+  </section>
 
-<script src="js/api.js"></script>
+  <section class="view" id="v-dispatches">
+    <div class="card">
+      <h2>All dispatches</h2><p class="sub">Newest first.</p>
+      <div class="scroll"><table><thead id="dhead"></thead><tbody id="dispatches"></tbody></table></div>
+    </div>
+  </section>
+
+</main>
+
+<script src="js/sears.js"></script>
 <script>
 requireRole("admin");
-mountHeader("Administrator");
+
+initShell({
+  roleLabel: "Administrator",
+  nav: [
+    { id: "approvals", label: "Approve accounts", icon: "shield", title: "Approve accounts", sub: "Let new drivers and dispatchers in." },
+    { id: "drivers", label: "Manage drivers", icon: "users", title: "Manage drivers", sub: "Driver profiles and licences." },
+    { id: "ambulances", label: "Manage ambulances", icon: "truck", title: "Manage ambulances", sub: "Add vehicles and assign drivers." },
+    { id: "dispatches", label: "All dispatches", icon: "activity", title: "All dispatches", sub: "Every assignment in the system." },
+    { id: "reports", label: "Reports", icon: "list", soon: true },
+  ],
+});
+document.getElementById("dhead").innerHTML = DISPATCH_HEAD;
 
 const empty = (cols, text) => `<tr><td colspan="${cols}" class="empty">${text}</td></tr>`;
 
@@ -78,19 +107,13 @@ async function loadPending() {
     const list = await api("/api/admin/pending-users");
     document.getElementById("pending").innerHTML = list.length
       ? list.map((u) => `<tr>
-          <td>${u.user_id}</td>
-          <td>${esc(u.first_name)} ${esc(u.last_name)}</td>
-          <td>${esc(u.email)}</td>
-          <td>${esc(u.phone_number)}</td>
-          <td>${esc(u.username)}</td>
-          <td>${badge(u.role, "pending")}</td>
+          <td>${u.user_id}</td><td>${esc(u.first_name)} ${esc(u.last_name)}</td><td>${esc(u.email)}</td>
+          <td>${esc(u.phone_number)}</td><td>${esc(u.username)}</td><td>${badge(u.role, "pending")}</td>
           <td>${fmtTime(u.created_at)}</td>
-          <td class="row">
-            <button class="sm good-btn" data-act="approve" data-id="${u.user_id}">Approve</button>
-            <button class="sm b2" data-act="reject" data-id="${u.user_id}">Reject</button>
-          </td></tr>`).join("")
+          <td><button class="sm ok" data-act="approve" data-id="${u.user_id}">Approve</button>
+              <button class="sm soft" data-act="reject" data-id="${u.user_id}">Reject</button></td></tr>`).join("")
       : empty(8, "No accounts are waiting.");
-  } catch (err) { flash("msg1", err.message, false); }
+  } catch (err) { toast(err.message, false); }
 }
 
 async function loadDrivers() {
@@ -100,28 +123,30 @@ async function loadDrivers() {
       ? list.map((d) => `<tr><td>${esc(pick(d, "driver_id", "id"))}</td><td>${esc(pick(d, "user_id"))}</td>
           <td>${esc(pick(d, "license_number", "licence_number"))}</td></tr>`).join("")
       : empty(3, "No driver profiles yet.");
-  } catch (err) { flash("msg2", err.message, false); }
+  } catch (err) { toast(err.message, false); }
 }
 
 async function loadAmbulances() {
   try {
     const list = listOf(await api("/api/ambulances/"), "ambulances");
     document.getElementById("ambulances").innerHTML = list.length
-      ? list.map((a) => `<tr><td>${esc(pick(a, "ambulance_id", "id"))}</td><td>${esc(pick(a, "plate_number"))}</td>
+      ? list.map((a) => `<tr><td>${esc(pick(a, "ambulance_id", "id"))}</td><td><b>${esc(pick(a, "plate_number"))}</b></td>
           <td>${esc(pick(a, "model"))}</td><td>${esc(pick(a, "driver_id"))}</td>
-          <td>${badge(pick(a, "status"), pick(a, "status"))}</td></tr>`).join("")
+          <td>${badge(statusText(pick(a, "status") || "unknown"), pick(a, "status"))}</td></tr>`).join("")
       : empty(5, "No ambulances yet.");
-  } catch (err) { flash("msg3", err.message, false); }
+  } catch (err) { toast(err.message, false); }
+}
+
+async function loadDispatches() {
+  try { document.getElementById("dispatches").innerHTML = dispatchRows(await api("/api/dispatches/"), false); }
+  catch (err) { toast(err.message, false); }
 }
 
 document.getElementById("pending").addEventListener("click", async (e) => {
   const { act, id } = e.target.dataset;
   if (!act) return;
-  try {
-    await api("/api/admin/users/" + id + "/" + act, "POST");
-    clearFlash("msg1");
-    loadPending();
-  } catch (err) { flash("msg1", err.message, false); }
+  try { await api("/api/admin/users/" + id + "/" + act, "POST"); toast("Account " + act + "d."); loadPending(); }
+  catch (err) { toast(err.message, false); }
 });
 
 document.getElementById("driverForm").addEventListener("submit", async (e) => {
@@ -131,10 +156,9 @@ document.getElementById("driverForm").addEventListener("submit", async (e) => {
       user_id: parseInt(document.getElementById("duser").value, 10),
       license_number: document.getElementById("dlic").value.trim(),
     });
-    flash("msg2", "Driver profile created.", true);
-    e.target.reset();
-    loadDrivers();
-  } catch (err) { flash("msg2", err.message, false); }
+    toast("Driver profile created.");
+    e.target.reset(); loadDrivers();
+  } catch (err) { toast(err.message, false); }
 });
 
 document.getElementById("ambForm").addEventListener("submit", async (e) => {
@@ -144,10 +168,9 @@ document.getElementById("ambForm").addEventListener("submit", async (e) => {
       plate_number: document.getElementById("plate").value.trim(),
       model: document.getElementById("model").value.trim() || null,
     });
-    flash("msg3", "Ambulance added.", true);
-    e.target.reset();
-    loadAmbulances();
-  } catch (err) { flash("msg3", err.message, false); }
+    toast("Ambulance added.");
+    e.target.reset(); loadAmbulances();
+  } catch (err) { toast(err.message, false); }
 });
 
 document.getElementById("assignForm").addEventListener("submit", async (e) => {
@@ -157,15 +180,13 @@ document.getElementById("assignForm").addEventListener("submit", async (e) => {
     await api("/api/ambulances/" + id + "/assign-driver", "PATCH", {
       driver_id: parseInt(document.getElementById("did").value, 10),
     });
-    flash("msg3", "Driver assigned.", true);
-    e.target.reset();
-    loadAmbulances();
-  } catch (err) { flash("msg3", err.message, false); }
+    toast("Driver assigned.");
+    e.target.reset(); loadAmbulances();
+  } catch (err) { toast(err.message, false); }
 });
 
-loadPending();
-loadDrivers();
-loadAmbulances();
+loadPending(); loadDrivers(); loadAmbulances(); loadDispatches();
+setInterval(() => { loadPending(); loadDispatches(); }, 10000);
 </script>
 </body>
 </html>

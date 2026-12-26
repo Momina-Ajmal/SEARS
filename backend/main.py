@@ -9,6 +9,8 @@ from routes.emergencies import router as emergencies_router
 from routes import drivers
 from routes import ambulances
 from routes.tracking import router as tracking_router
+from routes.profile import router as profile_router
+from routes.citizen_tracking import router as citizen_tracking_router
 
 # Create the SEARS application
 app = FastAPI(
@@ -26,7 +28,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Routers
+# Routers (always after "app = FastAPI(...)")
 app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(dispatches_router)
@@ -34,6 +36,8 @@ app.include_router(emergencies_router)
 app.include_router(drivers.router)
 app.include_router(ambulances.router)
 app.include_router(tracking_router)
+app.include_router(profile_router)
+app.include_router(citizen_tracking_router)
 
 
 # Test route
