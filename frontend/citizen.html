@@ -4,103 +4,135 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEARS Citizen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div class="wrap">
-  <div class="card">
-    <h2>Report an emergency</h2>
-    <p class="sub">Click the map to mark where the ambulance should go, or use your current location.</p>
-    <div id="msg" class="msg"></div>
-    <div id="map" class="map"></div>
+<main id="views">
 
-    <form id="f">
-      <div class="row">
-        <div><label for="lat">Latitude</label><input id="lat" readonly placeholder="Click the map"></div>
-        <div><label for="lng">Longitude</label><input id="lng" readonly placeholder="Click the map"></div>
-        <button type="button" id="gps" class="b2" style="align-self:flex-end">Use my location</button>
+  <section class="view" id="v-report">
+    <div class="cols2">
+      <div class="card">
+        <h2>Pick the location</h2>
+        <p class="sub">Click the map where the ambulance should go, or use your current location.</p>
+        <div id="map" class="map"></div>
+        <div class="row">
+          <div><label for="lat">Latitude</label><input id="lat" readonly placeholder="Click the map"></div>
+          <div><label for="lng">Longitude</label><input id="lng" readonly placeholder="Click the map"></div>
+          <button type="button" id="gps" class="soft">Use my location</button>
+        </div>
       </div>
-
-      <div class="row">
-        <div>
+      <div class="card">
+        <h2>Emergency details</h2>
+        <p class="sub">The crew sees this before they arrive.</p>
+        <form id="f">
           <label for="type">What happened</label>
           <select id="type">
-            <option>Heart attack</option>
-            <option>Breathing problem</option>
-            <option>Road accident</option>
-            <option>Serious injury</option>
-            <option>Stroke</option>
-            <option>Burns</option>
-            <option>Other medical emergency</option>
+            <option>Heart attack</option><option>Breathing problem</option><option>Road accident</option>
+            <option>Serious injury</option><option>Stroke</option><option>Burns</option><option>Other medical emergency</option>
           </select>
-        </div>
-        <div>
           <label for="severity">How serious is it</label>
           <select id="severity">
-            <option value="5">5 - Life threatening</option>
-            <option value="4">4 - Very serious</option>
-            <option value="3" selected>3 - Serious</option>
-            <option value="2">2 - Minor</option>
-            <option value="1">1 - Not urgent</option>
+            <option value="5">5 - Life threatening</option><option value="4">4 - Very serious</option>
+            <option value="3" selected>3 - Serious</option><option value="2">2 - Minor</option><option value="1">1 - Not urgent</option>
           </select>
-        </div>
+          <label for="address">Address or landmark</label>
+          <input id="address" maxlength="255" placeholder="Street, area, nearby landmark">
+          <label for="desc">Details for the crew</label>
+          <textarea id="desc" rows="3" maxlength="500" placeholder="Number of patients, age, symptoms"></textarea>
+          <button id="go" class="wide">Request an ambulance</button>
+        </form>
       </div>
+    </div>
+  </section>
 
-      <label for="address">Address or landmark</label>
-      <input id="address" maxlength="255" placeholder="Street, area, nearby landmark">
+  <section class="view" id="v-track">
+    <div class="card" style="padding:14px 18px">
+      <div class="row">
+        <div><label for="trkSel" style="margin-top:0">Choose a request</label><select id="trkSel"></select></div>
+        <button id="trkGo" class="soft">Refresh</button>
+      </div>
+    </div>
+    <div class="trk">
+      <div class="card" id="trkLeft"><p class="empty">Loading...</p></div>
+      <div class="card mapwrap">
+        <div id="tmap" class="map tall"></div>
+        <div class="mapcard" id="trkInfo"></div>
+      </div>
+    </div>
+  </section>
 
-      <label for="desc">Details for the crew</label>
-      <textarea id="desc" rows="3" maxlength="500" placeholder="Number of patients, age, symptoms"></textarea>
-
-      <p><button id="go">Request an ambulance</button></p>
-    </form>
-  </div>
-
-  <div class="card">
-    <h2>My emergencies</h2>
-    <p class="sub">This list refreshes every 10 seconds.</p>
-    <div id="msg2" class="msg"></div>
-    <div class="scroll">
-      <table>
+  <section class="view" id="v-history">
+    <div class="card">
+      <h2>My emergencies</h2><p class="sub">Refreshes every 10 seconds.</p>
+      <div class="scroll"><table>
         <thead><tr><th>#</th><th>Type</th><th>Severity</th><th>Status</th><th>Address</th><th>Reported</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
-      </table>
+      </table></div>
     </div>
-  </div>
-</div>
+  </section>
+
+  <section class="view" id="v-aid">
+    <p class="muted" style="margin-bottom:14px">General guidance only. Always follow the instructions of trained responders and the dispatcher.</p>
+    <div class="tips">
+      <div class="card"><h3>Stay calm and stay close</h3><p>Keep the patient still and comfortable unless there is danger. Unlock the door and switch on outside lights so the crew can find you.</p></div>
+      <div class="card"><h3>Heavy bleeding</h3><p>Press firmly on the wound with a clean cloth. If it soaks through, add more cloth on top instead of removing it.</p></div>
+      <div class="card"><h3>Not breathing</h3><p>If the person does not respond and is not breathing normally, push hard and fast on the centre of the chest and follow the dispatcher instructions.</p></div>
+      <div class="card"><h3>Burns</h3><p>Cool the burn under cool running water for about 20 minutes. Do not use ice, butter or creams.</p></div>
+      <div class="card"><h3>Possible stroke</h3><p>Look for a drooping face, a weak arm or slurred speech. Note the time symptoms started and tell the crew.</p></div>
+      <div class="card"><h3>Choking</h3><p>Encourage coughing. If the person cannot breathe, give 5 firm back blows between the shoulder blades, then 5 abdominal thrusts.</p></div>
+    </div>
+  </section>
+
+</main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="js/api.js"></script>
+<script src="js/sears.js"></script>
 <script>
 requireRole("citizen");
-mountHeader("Citizen");
 
-const map = makeMap("map");
-let pin = null;
+let map = null, pin = null, tmap = null, tLayer = null, lastKey = "";
+const sel = document.getElementById("trkSel");
 
+const shell = initShell({
+  roleLabel: "Citizen",
+  nav: [
+    { id: "report", label: "Report an emergency", icon: "plus", title: "Report an emergency", sub: "Mark the location and tell us what happened." },
+    { id: "track", label: "Track my ambulance", icon: "nav", title: "Track my ambulance", sub: "Follow your request on the map in real time." },
+    { id: "history", label: "My emergencies", icon: "list", title: "My emergencies", sub: "Everything you have reported." },
+    { id: "aid", label: "First-aid tips", icon: "heart", title: "First-aid tips", sub: "Simple steps while help is on the way." },
+  ],
+  onShow: (id) => {
+    if (id === "report" && map) setTimeout(() => map.invalidateSize(), 60);
+    if (id === "track" && tmap) setTimeout(() => { tmap.invalidateSize(); loadTrack(); }, 60);
+  },
+});
+
+/* ---------- report an emergency ---------- */
+map = makeMap("map");
 function setPoint(lat, lng) {
   document.getElementById("lat").value = lat.toFixed(6);
   document.getElementById("lng").value = lng.toFixed(6);
-  if (pin) pin.setLatLng([lat, lng]); else pin = L.marker([lat, lng]).addTo(map);
+  if (pin) pin.setLatLng([lat, lng]); else pin = L.marker([lat, lng], { icon: pinIcon() }).addTo(map);
 }
 map.on("click", (e) => setPoint(e.latlng.lat, e.latlng.lng));
 
 document.getElementById("gps").onclick = () => {
-  if (!navigator.geolocation) return flash("msg", "This browser cannot read your location. Click the map instead.", false);
+  if (!navigator.geolocation) return toast("This browser cannot read your location. Click the map instead.", false);
   navigator.geolocation.getCurrentPosition(
     (p) => { setPoint(p.coords.latitude, p.coords.longitude); map.setView([p.coords.latitude, p.coords.longitude], 15); },
-    () => flash("msg", "Location was blocked. Click the map to choose the spot.", false)
+    () => toast("Location was blocked. Click the map to choose the spot.", false)
   );
 };
 
 document.getElementById("f").addEventListener("submit", async (e) => {
   e.preventDefault();
-  clearFlash("msg");
   const lat = parseFloat(document.getElementById("lat").value);
   const lng = parseFloat(document.getElementById("lng").value);
-  if (isNaN(lat) || isNaN(lng)) return flash("msg", "Click the map to choose the emergency location first.", false);
-
+  if (isNaN(lat) || isNaN(lng)) return toast("Click the map to choose the emergency location first.", false);
   const go = document.getElementById("go");
   go.disabled = true;
   try {
@@ -108,52 +140,138 @@ document.getElementById("f").addEventListener("submit", async (e) => {
       emergency_type: document.getElementById("type").value,
       description: document.getElementById("desc").value.trim() || null,
       severity: parseInt(document.getElementById("severity").value, 10),
-      latitude: lat,
-      longitude: lng,
+      latitude: lat, longitude: lng,
       address: document.getElementById("address").value.trim() || null,
     });
-    flash("msg", "Emergency #" + d.emergency_id + " reported. A dispatcher will assign an ambulance.", true);
+    toast("Emergency #" + d.emergency_id + " reported. A dispatcher will assign an ambulance.");
     document.getElementById("desc").value = "";
-    load();
-  } catch (err) {
-    flash("msg", err.message, false);
-  }
+    await load();
+    sel.value = d.emergency_id;
+    lastKey = "";
+    shell.go("track");
+  } catch (err) { toast(err.message, false); }
   go.disabled = false;
 });
+
+/* ---------- my emergencies and the request picker ---------- */
+const ACTIVE = ["pending", "assigned", "en_route", "arrived"];
+
+function fillSelect(list) {
+  const keep = sel.value;
+  sel.innerHTML = list.length
+    ? list.map((e) => `<option value="${e.emergency_id}">#${e.emergency_id} ${esc(e.emergency_type)} (${esc(statusText(e.status))})</option>`).join("")
+    : '<option value="">No requests yet</option>';
+  const active = list.find((e) => ACTIVE.includes(e.status));
+  if (keep && list.some((e) => String(e.emergency_id) === keep)) sel.value = keep;
+  else if (active) sel.value = active.emergency_id;
+}
 
 async function load() {
   try {
     const list = await api("/api/emergencies/my");
+    fillSelect(list);
     document.getElementById("rows").innerHTML = list.length
       ? list.map((r) => `<tr>
-          <td>${r.emergency_id}</td>
-          <td>${esc(r.emergency_type)}</td>
+          <td>${r.emergency_id}</td><td>${esc(r.emergency_type)}</td>
           <td>${badge(r.severity, "s" + r.severity)}</td>
-          <td>${badge(r.status.replace("_", " "), r.status)}</td>
-          <td>${esc(r.address || "")}</td>
-          <td>${fmtTime(r.created_at)}</td>
-          <td>${r.status === "pending" ? `<button class="sm b2" data-cancel="${r.emergency_id}">Cancel</button>` : ""}</td>
+          <td>${badge(statusText(r.status), r.status)}</td>
+          <td>${esc(r.address || "")}</td><td>${fmtTime(r.created_at)}</td>
+          <td>${r.status === "pending" ? `<button class="sm soft" data-cancel="${r.emergency_id}">Cancel</button>` : ""}</td>
         </tr>`).join("")
-      : `<tr><td colspan="7" class="empty">You have not reported any emergency yet.</td></tr>`;
-  } catch (err) {
-    flash("msg2", err.message, false);
-  }
+      : '<tr><td colspan="7" class="empty">You have not reported any emergency yet.</td></tr>';
+  } catch (err) { toast(err.message, false); }
 }
 
 document.getElementById("rows").addEventListener("click", async (e) => {
   const id = e.target.dataset.cancel;
   if (!id || !confirm("Cancel emergency #" + id + "?")) return;
-  try {
-    await api("/api/emergencies/" + id + "/cancel", "PATCH");
-    clearFlash("msg2");
-    load();
-  } catch (err) {
-    flash("msg2", err.message, false);
-  }
+  try { await api("/api/emergencies/" + id + "/cancel", "PATCH"); toast("Emergency cancelled."); await load(); loadTrack(); }
+  catch (err) { toast(err.message, false); }
 });
+
+/* ---------- live tracking (timeline on the left, map on the right) ---------- */
+tmap = makeMap("tmap");
+tLayer = L.layerGroup().addTo(tmap);
+
+sel.addEventListener("change", () => { lastKey = ""; loadTrack(); });
+document.getElementById("trkGo").onclick = () => loadTrack();
+
+const TITLES = ["Request received", "Ambulance assigned", "On the way", "Arrived", "Completed"];
+const ORDER = ["pending", "assigned", "en_route", "arrived", "completed"];
+
+async function loadTrack() {
+  const id = sel.value;
+  if (!id) {
+    document.getElementById("trkLeft").innerHTML = '<p class="empty">You have not reported an emergency yet.</p>';
+    document.getElementById("trkInfo").innerHTML = "<h3>No request</h3>";
+    return;
+  }
+  try {
+    renderTrack(await api("/api/emergencies/" + id + "/tracking"));
+  } catch (err) {
+    document.getElementById("trkLeft").innerHTML = '<p class="empty">Tracking is not available.</p>';
+    toast(err.message === "Not Found"
+      ? "Tracking route not found. Add routes/citizen_tracking.py to the backend and include it in main.py."
+      : err.message, false);
+  }
+}
+
+function renderTrack(t) {
+  const d = t.dispatch;
+  const idx = ORDER.indexOf(t.status);
+  const cancelled = t.status === "cancelled";
+  const desc = [
+    "Your emergency was reported successfully.",
+    d ? "Ambulance " + d.plate_number + " has been assigned." + (d.driver_name ? " Driver: " + d.driver_name + "." : "")
+      : "A dispatcher is choosing the nearest ambulance.",
+    "The ambulance is driving to " + (t.address || "your location") + ".",
+    "The crew has reached you.",
+    "Help has been provided. Stay safe.",
+  ];
+  const timeline = cancelled ? "" : `<ul class="tl">${TITLES.map((title, i) => {
+    const cls = i < idx ? "done" : i === idx ? (t.status === "completed" ? "done" : "now") : "";
+    return `<li class="${cls}"><i></i><b>${title}</b><span>${esc(desc[i])}</span></li>`;
+  }).join("")}</ul>`;
+
+  let live;
+  if (cancelled) live = '<p class="muted">This request was cancelled.</p>';
+  else if (["assigned", "en_route"].includes(t.status)) live = '<p class="livebar">LIVE <span style="font-weight:500">Ambulance location updating every 5 s</span></p>';
+  else if (t.status === "pending") live = '<p class="muted">Waiting for a dispatcher to assign an ambulance.</p>';
+  else if (t.status === "arrived") live = '<p class="muted">The ambulance has arrived.</p>';
+  else live = '<p class="muted">This request is closed.</p>';
+
+  document.getElementById("trkLeft").innerHTML =
+    `<p style="font-size:18px"><b>#${t.emergency_id}</b> ${esc(t.emergency_type)} ${badge(t.severity, "s" + t.severity)}</p>
+     <p class="muted">${esc(t.address || "")}</p>${timeline}${live}`;
+
+  // Map: emergency pin, ambulance marker and the line between them.
+  tLayer.clearLayers();
+  const e = [t.latitude, t.longitude];
+  L.marker(e, { icon: pinIcon() }).bindPopup("Emergency location").addTo(tLayer);
+  const hasAmb = d && d.ambulance_lat != null && d.ambulance_lng != null && !cancelled;
+  const a = hasAmb ? [d.ambulance_lat, d.ambulance_lng] : null;
+  if (hasAmb) {
+    L.polyline([a, e], { color: "#4F65C4", weight: 5, opacity: 0.85 }).addTo(tLayer);
+    L.marker(a, { icon: ambIcon() }).bindPopup("Ambulance " + esc(d.plate_number)).addTo(tLayer);
+  }
+  const key = t.emergency_id + ":" + (hasAmb ? "a" : "n");
+  if (key !== lastKey) {            // only re-centre when something new appears
+    lastKey = key;
+    if (hasAmb) tmap.fitBounds([a, e], { padding: [70, 70] }); else tmap.setView(e, 14);
+  }
+
+  const liveText = ["assigned", "en_route"].includes(t.status) ? "Tracking..." : statusText(t.status);
+  document.getElementById("trkInfo").innerHTML = `<h3>Request #${t.emergency_id}</h3><dl class="kv">
+    <dt>Distance</dt><dd>${d && d.distance_km != null ? d.distance_km + " km" : "-"}</dd>
+    <dt>ETA</dt><dd>${d && d.eta_minutes != null ? d.eta_minutes + " min" : "-"}</dd>
+    <dt>Ambulance</dt><dd>${d ? esc(d.plate_number) : "Not yet assigned"}</dd>
+    <dt>Destination</dt><dd>${esc(t.address || "Pinned location")}</dd>
+    <dt>Live</dt><dd class="orange">${liveText}</dd></dl>`;
+}
 
 load();
 setInterval(load, 10000);
+setInterval(() => { if (!document.getElementById("v-track").hidden) loadTrack(); }, 5000);
 </script>
 </body>
 </html>

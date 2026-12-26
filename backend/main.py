@@ -10,6 +10,13 @@ from routes import drivers
 from routes import ambulances
 from routes.tracking import router as tracking_router
 
+from routes.profile import router as profile_router
+from routes.citizen_tracking import router as citizen_tracking_router
+
+app.include_router(profile_router)
+app.include_router(citizen_tracking_router)
+
+
 # Create the SEARS application
 app = FastAPI(
     title="SEARS - Smart Emergency Ambulance Response System",

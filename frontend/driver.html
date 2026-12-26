@@ -4,111 +4,116 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEARS Driver</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div class="wrap">
-  <div class="card">
-    <h2>Your current job</h2>
-    <p class="sub">This refreshes every 10 seconds.</p>
-    <div id="msg" class="msg"></div>
-    <div id="job"><p class="empty">Loading...</p></div>
-    <div id="map" class="map" style="display:none"></div>
-  </div>
+<main id="views">
 
-  <div class="card">
-    <h2>Share your ambulance location</h2>
-    <p class="sub">Use GPS, or type coordinates to simulate a position.</p>
-    <div id="msg2" class="msg"></div>
-    <div class="row">
-      <div><label for="lat">Latitude</label><input id="lat" value="31.5204"></div>
-      <div><label for="lng">Longitude</label><input id="lng" value="74.3587"></div>
+  <section class="view" id="v-job">
+    <div class="cols2">
+      <div class="card">
+        <h2>Current assignment</h2><p class="sub">Refreshes every 10 seconds.</p>
+        <div id="jobBox"><p class="empty">Loading...</p></div>
+      </div>
+      <div class="card">
+        <h2>Destination</h2><p class="sub">Where the patient is waiting.</p>
+        <div id="map" class="map"></div>
+      </div>
     </div>
-    <p class="row">
-      <button id="gps" class="b2">Use GPS</button>
-      <button id="send">Send location</button>
-    </p>
-  </div>
-</div>
+  </section>
+
+  <section class="view" id="v-location">
+    <div class="card" style="max-width:560px">
+      <h2>Share your ambulance location</h2>
+      <p class="sub">Use GPS, or type coordinates to simulate a position.</p>
+      <div class="row">
+        <div><label for="lat">Latitude</label><input id="lat" value="31.5204"></div>
+        <div><label for="lng">Longitude</label><input id="lng" value="74.3587"></div>
+      </div>
+      <div class="row" style="margin-top:18px">
+        <button id="gps" class="soft">Use GPS</button>
+        <button id="send">Send location</button>
+      </div>
+    </div>
+  </section>
+
+</main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="js/api.js"></script>
+<script src="js/sears.js"></script>
 <script>
 requireRole("driver");
-mountHeader("Driver");
 
 let map = null, pin = null;
+initShell({
+  roleLabel: "Ambulance driver",
+  nav: [
+    { id: "job", label: "My current job", icon: "nav", title: "My current job", sub: "Your assignment and trip status." },
+    { id: "location", label: "Share my location", icon: "pin", title: "Share my location", sub: "Let the dispatcher see where you are." },
+    { id: "history", label: "Trip history", icon: "clock", soon: true },
+  ],
+  onShow: (id) => { if (id === "job" && map) setTimeout(() => map.invalidateSize(), 60); },
+});
+map = makeMap("map");
 
 async function load() {
   try {
     const d = await api("/api/dispatches/my-active");
-    const box = document.getElementById("job");
+    const box = document.getElementById("jobBox");
     if (!d.active) {
-      box.innerHTML = `<p class="empty">No job right now. When a dispatcher assigns your ambulance, it appears here.</p>`;
-      document.getElementById("map").style.display = "none";
+      box.innerHTML = '<p class="empty">No job right now. When a dispatcher assigns your ambulance, it appears here.</p>';
       return;
     }
     const e = d.emergency;
-    let action = `<p class="muted">Arrived. The dispatcher will close this job.</p>`;
-    if (d.status === "assigned") action = `<button data-next="en_route">I am on my way</button>`;
-    if (d.status === "en_route") action = `<button class="good-btn" data-next="arrived">I have arrived</button>`;
+    let action = '<p class="muted">You have arrived. The dispatcher will close this job.</p>';
+    if (d.status === "assigned") action = '<button data-next="en_route">I am on my way</button>';
+    if (d.status === "en_route") action = '<button class="ok" data-next="arrived">I have arrived</button>';
 
     box.innerHTML = `
-      <p><b>${esc(e.emergency_type)}</b> ${badge("severity " + e.severity, "s" + e.severity)} ${badge(d.status.replace("_", " "), d.status)}</p>
-      <p>${esc(e.address || "No address given")}</p>
-      <p class="muted">Ambulance ${esc(d.plate_number)}. Road distance ${d.distance_km == null ? "unknown" : d.distance_km + " km"},
+      <p><b>${esc(e.emergency_type)}</b> ${badge("Severity " + e.severity, "s" + e.severity)} ${badge(statusText(d.status), d.status)}</p>
+      <p style="margin-top:8px">${esc(e.address || "No address given")}</p>
+      <p class="muted" style="margin-top:4px">Ambulance ${esc(d.plate_number)}. Road distance ${d.distance_km == null ? "unknown" : d.distance_km + " km"},
       about ${d.eta_minutes == null ? "unknown" : d.eta_minutes + " min"}.</p>
-      <p data-id="${d.dispatch_id}">${action}</p>`;
+      <p style="margin-top:18px" data-id="${d.dispatch_id}">${action}</p>`;
 
-    const mapEl = document.getElementById("map");
-    mapEl.style.display = "block";
-    if (!map) map = makeMap("map");
-    map.invalidateSize();
-    if (pin) pin.setLatLng([e.latitude, e.longitude]); else pin = L.marker([e.latitude, e.longitude]).addTo(map);
+    if (pin) pin.setLatLng([e.latitude, e.longitude]); else pin = L.marker([e.latitude, e.longitude], { icon: pinIcon() }).addTo(map);
     map.setView([e.latitude, e.longitude], 14);
-  } catch (err) {
-    flash("msg", err.message, false);
-  }
+  } catch (err) { toast(err.message, false); }
 }
 
-document.getElementById("job").addEventListener("click", async (e) => {
+document.getElementById("jobBox").addEventListener("click", async (e) => {
   const next = e.target.dataset.next;
   if (!next) return;
   const id = e.target.closest("p").dataset.id;
   e.target.disabled = true;
   try {
     await api("/api/dispatches/" + id + "/driver-status", "PATCH", { status: next });
-    clearFlash("msg");
+    toast(next === "arrived" ? "Marked as arrived." : "Trip started. Drive safely.");
     load();
-  } catch (err) {
-    flash("msg", err.message, false);
-    e.target.disabled = false;
-  }
+  } catch (err) { toast(err.message, false); e.target.disabled = false; }
 });
 
 document.getElementById("gps").onclick = () => {
-  if (!navigator.geolocation) return flash("msg2", "This browser cannot read your location.", false);
+  if (!navigator.geolocation) return toast("This browser cannot read your location.", false);
   navigator.geolocation.getCurrentPosition(
     (p) => {
       document.getElementById("lat").value = p.coords.latitude.toFixed(6);
       document.getElementById("lng").value = p.coords.longitude.toFixed(6);
     },
-    () => flash("msg2", "Location was blocked. Type the coordinates instead.", false)
+    () => toast("Location was blocked. Type the coordinates instead.", false)
   );
 };
 
 document.getElementById("send").onclick = async () => {
-  clearFlash("msg2");
   const latitude = parseFloat(document.getElementById("lat").value);
   const longitude = parseFloat(document.getElementById("lng").value);
-  if (isNaN(latitude) || isNaN(longitude)) return flash("msg2", "Enter a valid latitude and longitude.", false);
-  try {
-    await api("/api/tracking/location", "POST", { latitude, longitude });
-    flash("msg2", "Location sent.", true);
-  } catch (err) {
-    flash("msg2", err.message, false);
-  }
+  if (isNaN(latitude) || isNaN(longitude)) return toast("Enter a valid latitude and longitude.", false);
+  try { await api("/api/tracking/location", "POST", { latitude, longitude }); toast("Location sent."); }
+  catch (err) { toast(err.message, false); }
 };
 
 load();

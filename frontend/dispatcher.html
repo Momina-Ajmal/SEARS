@@ -4,141 +4,160 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEARS Dispatcher</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div class="wrap">
-  <div class="card">
-    <h2>Dispatch the most urgent emergency</h2>
-    <p class="sub">The priority queue picks the highest severity (oldest first on ties). Dijkstra finds the ambulance with the shortest road distance.</p>
-    <div id="msg" class="msg"></div>
-    <button id="dispatch">Dispatch next emergency</button>
-  </div>
+<main id="views">
 
-  <div class="grid">
-    <div class="card">
-      <h2>Waiting queue</h2>
-      <p class="sub">Most urgent first. Refreshes every 10 seconds.</p>
-      <div class="scroll">
-        <table>
+  <section class="view" id="v-overview">
+    <div class="stats">
+      <div class="stat st1"><p><span class="live" id="liveDot" hidden></span>Waiting emergencies</p><b id="s1">0</b></div>
+      <div class="stat st2"><p>Ambulances available</p><b id="s2">0</b></div>
+      <div class="stat st3"><p>Ambulances on the way</p><b id="s3">0</b></div>
+      <div class="stat st4"><p>Average road ETA</p><b id="s4">0</b></div>
+    </div>
+    <div class="cols">
+      <div class="card">
+        <h2>Waiting queue</h2>
+        <p class="sub">Highest severity first. The oldest case goes first when severity is equal.</p>
+        <div class="scroll"><table>
           <thead><tr><th>Rank</th><th>Severity</th><th>Type</th><th>Citizen</th><th>Address</th><th>Reported</th></tr></thead>
           <tbody id="queue"></tbody>
-        </table>
+        </table></div>
+      </div>
+      <div class="card">
+        <h2>Live map</h2>
+        <p class="sub">Pulsing pink dots are waiting emergencies. Blue squares are ambulances.</p>
+        <div id="map" class="map"></div>
       </div>
     </div>
-    <div class="card">
-      <h2>Map</h2>
-      <p class="sub">Red dots are waiting emergencies. Blue dots are ambulances.</p>
-      <div id="map" class="map"></div>
-    </div>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2>Dispatches</h2>
-    <div id="msg2" class="msg"></div>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>#</th><th>Emergency</th><th>Ambulance</th><th>Distance</th><th>ETA</th><th>Status</th><th>Assigned</th><th></th></tr></thead>
-        <tbody id="dispatches"></tbody>
-      </table>
+  <section class="view" id="v-dispatches">
+    <div class="card">
+      <h2>All dispatches</h2><p class="sub">Newest first.</p>
+      <div class="scroll"><table><thead id="dhead"></thead><tbody id="dispatches"></tbody></table></div>
     </div>
-  </div>
-</div>
+  </section>
+
+  <section class="view" id="v-fleet">
+    <div class="card">
+      <h2>Ambulance fleet</h2><p class="sub">Status and last known location.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>ID</th><th>Plate</th><th>Model</th><th>Driver ID</th><th>Status</th><th>Location</th></tr></thead>
+        <tbody id="fleet"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+</main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="js/api.js"></script>
+<script src="js/sears.js"></script>
 <script>
 requireRole("dispatcher");
-mountHeader("Dispatcher");
 
-const map = makeMap("map");
-const layer = L.layerGroup().addTo(map);
+let map = null, layer = null;
+let Q = [], D = [], F = [];
+const seen = new Set();
+let firstLoad = true, freshIds = new Set();
+
+initShell({
+  roleLabel: "Dispatcher",
+  nav: [
+    { id: "overview", label: "Overview", icon: "home", title: "Dispatch overview", sub: "Live queue, ambulances and map. Refreshes every 10 seconds." },
+    { id: "dispatches", label: "Dispatches", icon: "activity", title: "Dispatches", sub: "Every assignment and its progress." },
+    { id: "fleet", label: "Ambulance fleet", icon: "truck", title: "Ambulance fleet", sub: "Which ambulances are free and where they are." },
+  ],
+  action: { label: "Dispatch next emergency", onClick: dispatchNext },
+  onShow: (id) => { if (id === "overview" && map) setTimeout(() => map.invalidateSize(), 60); },
+});
+
+document.getElementById("dhead").innerHTML = DISPATCH_HEAD;
+map = makeMap("map");
+layer = L.layerGroup().addTo(map);
 
 async function refresh() {
+  const [q, d, f] = await Promise.allSettled([
+    api("/api/emergencies/queue"), api("/api/dispatches/"), api("/api/ambulances/"),
+  ]);
+  if (q.status === "fulfilled") Q = q.value.queue; else toast(q.reason.message, false);
+  if (d.status === "fulfilled") D = d.value;
+  if (f.status === "fulfilled") F = listOf(f.value, "ambulances");
+  notifyNew();
+  render();
+}
+
+// Remember which emergencies we have seen, and alert on new ones.
+function notifyNew() {
+  const fresh = Q.filter((e) => !seen.has(e.emergency_id));
+  Q.forEach((e) => seen.add(e.emergency_id));
+  if (!firstLoad && fresh.length) toast("New emergency: " + fresh[0].emergency_type + " (severity " + fresh[0].severity + ")");
+  freshIds = firstLoad ? new Set() : new Set(fresh.map((e) => e.emergency_id));
+  firstLoad = false;
+}
+
+function render() {
+  const active = D.filter((x) => ["assigned", "en_route"].includes(x.status));
+  const etas = active.map((x) => x.eta_minutes).filter((x) => x != null);
+  countUp(document.getElementById("s1"), Q.length);
+  countUp(document.getElementById("s2"), F.filter((a) => pick(a, "status") === "available").length);
+  countUp(document.getElementById("s3"), active.length);
+  const avg = etas.length ? Math.round(etas.reduce((a, b) => a + b, 0) / etas.length) : 0;
+  countUp(document.getElementById("s4"), avg, " min");
+  document.getElementById("liveDot").hidden = Q.length === 0;
+
+  document.getElementById("queue").innerHTML = Q.length
+    ? Q.map((e) => `<tr class="${e.rank === 1 ? "hot" : ""} ${freshIds.has(e.emergency_id) ? "fresh" : ""}">
+        <td>${e.rank}</td><td>${badge(e.severity, "s" + e.severity)}</td><td>${esc(e.emergency_type)}</td>
+        <td>${esc(e.citizen_name)}<br><span class="muted">${esc(e.citizen_phone)}</span></td>
+        <td>${esc(e.address || "")}</td><td>${fmtTime(e.created_at)}</td></tr>`).join("")
+    : '<tr><td colspan="6" class="empty">No emergencies are waiting.</td></tr>';
+
   layer.clearLayers();
-  await Promise.all([loadQueue(), loadDispatches(), loadAmbulances()]);
+  Q.forEach((e) => L.marker([e.latitude, e.longitude], { icon: pinIcon() })
+    .bindPopup("#" + e.rank + " " + esc(e.emergency_type) + " (severity " + e.severity + ")").addTo(layer));
+  F.forEach((a) => {
+    const lat = parseFloat(pick(a, "current_lat", "latitude", "lat"));
+    const lng = parseFloat(pick(a, "current_lng", "longitude", "lng"));
+    if (!isNaN(lat) && !isNaN(lng)) {
+      L.marker([lat, lng], { icon: ambIcon() }).bindPopup(esc(pick(a, "plate_number")) + " (" + esc(pick(a, "status")) + ")").addTo(layer);
+    }
+  });
+
+  document.getElementById("dispatches").innerHTML = dispatchRows(D, true);
+  document.getElementById("fleet").innerHTML = F.length
+    ? F.map((a) => {
+        const lat = pick(a, "current_lat", "latitude", "lat"), lng = pick(a, "current_lng", "longitude", "lng");
+        return `<tr><td>${esc(pick(a, "ambulance_id", "id"))}</td><td><b>${esc(pick(a, "plate_number"))}</b></td>
+          <td>${esc(pick(a, "model"))}</td><td>${esc(pick(a, "driver_id"))}</td>
+          <td>${badge(statusText(pick(a, "status") || "unknown"), pick(a, "status"))}</td>
+          <td>${lat === "" ? "" : esc(Number(lat).toFixed(4) + ", " + Number(lng).toFixed(4))}</td></tr>`;
+      }).join("")
+    : '<tr><td colspan="6" class="empty">No ambulances found.</td></tr>';
 }
 
-async function loadQueue() {
-  try {
-    const d = await api("/api/emergencies/queue");
-    document.getElementById("queue").innerHTML = d.queue.length
-      ? d.queue.map((e) => `<tr class="${e.rank === 1 ? "first" : ""}">
-          <td>${e.rank}</td>
-          <td>${badge(e.severity, "s" + e.severity)}</td>
-          <td>${esc(e.emergency_type)}</td>
-          <td>${esc(e.citizen_name)}<br><span class="muted">${esc(e.citizen_phone)}</span></td>
-          <td>${esc(e.address || "")}</td>
-          <td>${fmtTime(e.created_at)}</td></tr>`).join("")
-      : `<tr><td colspan="6" class="empty">No emergencies are waiting.</td></tr>`;
-    d.queue.forEach((e) => {
-      L.circleMarker([e.latitude, e.longitude], { radius: 9, color: "#d62839", fillColor: "#d62839", fillOpacity: 0.85 })
-        .bindPopup("#" + e.rank + " " + esc(e.emergency_type) + " (severity " + e.severity + ")").addTo(layer);
-    });
-  } catch (err) {
-    flash("msg", err.message, false);
-  }
-}
-
-async function loadAmbulances() {
-  try {
-    const list = listOf(await api("/api/ambulances/"), "ambulances");
-    list.forEach((a) => {
-      const lat = parseFloat(pick(a, "current_lat", "latitude", "lat"));
-      const lng = parseFloat(pick(a, "current_lng", "longitude", "lng"));
-      if (isNaN(lat) || isNaN(lng)) return;
-      L.circleMarker([lat, lng], { radius: 7, color: "#1d4ed8", fillColor: "#1d4ed8", fillOpacity: 0.85 })
-        .bindPopup(esc(pick(a, "plate_number")) + " (" + esc(pick(a, "status")) + ")").addTo(layer);
-    });
-  } catch (err) { /* the ambulance list is optional for the queue to work */ }
-}
-
-async function loadDispatches() {
-  try {
-    const list = await api("/api/dispatches/");
-    document.getElementById("dispatches").innerHTML = list.length
-      ? list.map((d) => `<tr>
-          <td>${d.dispatch_id}</td>
-          <td>#${d.emergency_id} ${esc(d.emergency_type)} ${badge(d.severity, "s" + d.severity)}</td>
-          <td>${esc(d.plate_number)}</td>
-          <td>${d.distance_km == null ? "" : d.distance_km + " km"}</td>
-          <td>${d.eta_minutes == null ? "" : d.eta_minutes + " min"}</td>
-          <td>${badge(d.status.replace("_", " "), d.status)}</td>
-          <td>${fmtTime(d.assigned_at)}</td>
-          <td>${["completed", "cancelled"].includes(d.status) ? "" : `<button class="sm good-btn" data-done="${d.dispatch_id}">Mark completed</button>`}</td>
-        </tr>`).join("")
-      : `<tr><td colspan="8" class="empty">No dispatches yet.</td></tr>`;
-  } catch (err) {
-    flash("msg2", err.message, false);
-  }
-}
-
-document.getElementById("dispatch").onclick = async (e) => {
-  const btn = e.target;
-  btn.disabled = true;
-  clearFlash("msg");
+async function dispatchNext() {
+  const b = document.getElementById("actbtn");
+  b.disabled = true;
   try {
     const d = await api("/api/dispatches/auto", "POST");
-    flash("msg", "Sent " + d.ambulance.plate_number + " to emergency #" + d.emergency.emergency_id +
-      " (" + d.emergency.emergency_type + "). Road distance " + d.distance_km + " km, about " + d.eta_minutes + " min.", true);
-    refresh();
-  } catch (err) {
-    flash("msg", err.message, false);
-  }
-  btn.disabled = false;
-};
+    toast("Sent " + d.ambulance.plate_number + " to emergency #" + d.emergency.emergency_id +
+      ". Road distance " + d.distance_km + " km, about " + d.eta_minutes + " min.");
+    await refresh();
+  } catch (err) { toast(err.message, false); }
+  b.disabled = false;
+}
 
 document.getElementById("dispatches").addEventListener("click", async (e) => {
   const id = e.target.dataset.done;
   if (!id) return;
-  try {
-    await api("/api/dispatches/" + id + "/complete", "PATCH");
-    clearFlash("msg2");
-    refresh();
-  } catch (err) {
-    flash("msg2", err.message, false);
-  }
+  try { await api("/api/dispatches/" + id + "/complete", "PATCH"); toast("Dispatch completed. Ambulance is available again."); refresh(); }
+  catch (err) { toast(err.message, false); }
 });
 
 refresh();

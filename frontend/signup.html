@@ -4,43 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Create a SEARS account</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<form id="f" class="auth card">
-  <h2>Create your account</h2>
-  <p class="sub">Drivers and dispatchers can log in after an administrator approves them.</p>
-  <div id="msg" class="msg"></div>
+<div class="auth">
+  <section class="brand" data-brand></section>
+  <section class="formside">
+    <form id="f" class="formbox">
+      <div class="mlogo" data-logo="40"></div>
+      <h1>Create your account</h1>
+      <p class="muted">Drivers and dispatchers can log in after an administrator approves them.</p>
+      <div id="msg" class="msg"></div>
 
-  <div class="row">
-    <div><label for="first">First name</label><input id="first" maxlength="50" required></div>
-    <div><label for="last">Last name</label><input id="last" maxlength="50" required></div>
-  </div>
+      <div class="row">
+        <div><label for="first">First name</label><input id="first" maxlength="50" required></div>
+        <div><label for="last">Last name</label><input id="last" maxlength="50" required></div>
+      </div>
 
-  <label for="email">Email address</label>
-  <input id="email" type="email" autocomplete="email" required>
+      <label for="email">Email address</label>
+      <input id="email" type="email" autocomplete="email" required>
 
-  <label for="phone">Phone number</label>
-  <input id="phone" type="tel" minlength="7" maxlength="20" required>
+      <label for="phone">Phone number</label>
+      <input id="phone" type="tel" minlength="7" maxlength="20" required>
 
-  <label for="username">Username (3 to 50 characters)</label>
-  <input id="username" minlength="3" maxlength="50" autocomplete="username" required>
+      <div class="row">
+        <div><label for="username">Username</label><input id="username" minlength="3" maxlength="50" autocomplete="username" required></div>
+        <div><label for="password">Password (8 or more)</label><input id="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+      </div>
 
-  <label for="password">Password (8 to 72 characters)</label>
-  <input id="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+      <label for="role">I am a</label>
+      <select id="role">
+        <option value="citizen">Citizen</option>
+        <option value="driver">Ambulance driver</option>
+        <option value="dispatcher">Dispatcher</option>
+      </select>
 
-  <label for="role">I am a</label>
-  <select id="role">
-    <option value="citizen">Citizen</option>
-    <option value="driver">Ambulance driver</option>
-    <option value="dispatcher">Dispatcher</option>
-  </select>
+      <button id="go" class="wide">Create account</button>
+      <p class="muted" style="text-align:center;margin-top:18px">Already registered? <a href="login.html">Log in</a></p>
+    </form>
+  </section>
+</div>
 
-  <p><button id="go" style="width:100%">Create account</button></p>
-  <p class="muted">Already registered? <a href="login.html">Log in</a></p>
-</form>
-
-<script src="js/api.js"></script>
+<script src="js/sears.js"></script>
 <script>
 document.getElementById("f").addEventListener("submit", async (e) => {
   e.preventDefault();

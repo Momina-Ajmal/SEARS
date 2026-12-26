@@ -4,33 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Log in to SEARS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<form id="f" class="auth card">
-  <h2>Log in to SEARS</h2>
-  <p class="sub">Smart Emergency Ambulance Response System</p>
-  <div id="msg" class="msg"></div>
+<div class="auth">
+  <section class="brand" data-brand></section>
+  <section class="formside">
+    <form id="f" class="formbox">
+      <div class="mlogo" data-logo="40"></div>
+      <h1>Welcome back</h1>
+      <p class="muted">Log in to continue to your dashboard.</p>
+      <div id="msg" class="msg"></div>
 
-  <label for="username">Username</label>
-  <input id="username" autocomplete="username" required>
+      <label for="username">Username</label>
+      <input id="username" autocomplete="username" required>
 
-  <label for="password">Password</label>
-  <input id="password" type="password" autocomplete="current-password" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
 
-  <label for="role">I am a</label>
-  <select id="role">
-    <option value="citizen">Citizen</option>
-    <option value="driver">Ambulance driver</option>
-    <option value="dispatcher">Dispatcher</option>
-    <option value="admin">Administrator</option>
-  </select>
+      <label for="role">I am a</label>
+      <select id="role">
+        <option value="citizen">Citizen</option>
+        <option value="driver">Ambulance driver</option>
+        <option value="dispatcher">Dispatcher</option>
+        <option value="admin">Administrator</option>
+      </select>
 
-  <p><button id="go" style="width:100%">Log in</button></p>
-  <p class="muted">No account yet? <a href="signup.html">Create one</a></p>
-</form>
+      <button id="go" class="wide">Log in</button>
+      <p class="muted" style="text-align:center;margin-top:18px">No account yet? <a href="signup.html">Create one</a></p>
+    </form>
+  </section>
+</div>
 
-<script src="js/api.js"></script>
+<script src="js/sears.js"></script>
 <script>
 document.getElementById("f").addEventListener("submit", async (e) => {
   e.preventDefault();
