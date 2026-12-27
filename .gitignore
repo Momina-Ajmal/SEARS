@@ -3,3 +3,9 @@ __pycache__/
 *.pyc
 .env
 .vscode/
+
+.vs/
+bin/
+obj/
+*.user
+database/admin_recovery.sql

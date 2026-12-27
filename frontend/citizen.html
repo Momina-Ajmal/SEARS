@@ -207,7 +207,7 @@ async function loadTrack() {
     return;
   }
   try {
-    renderTrack(await api("/api/emergencies/" + id + "/tracking"));
+    await renderTrack(await api("/api/emergencies/" + id + "/tracking"));
   } catch (err) {
     document.getElementById("trkLeft").innerHTML = '<p class="empty">Tracking is not available.</p>';
     toast(err.message === "Not Found"
@@ -216,7 +216,20 @@ async function loadTrack() {
   }
 }
 
-function renderTrack(t) {
+// Real road route from the backend (OpenRouteService). Refreshed at most once a minute per request.
+let routeCache = { id: null, at: 0, path: null };
+async function roadPath(a, e, emergencyId) {
+  if (routeCache.id === emergencyId && Date.now() - routeCache.at < 60000) return routeCache.path;
+  let path = null;
+  try {
+    const r = await api(`/api/routing/route?from_lat=${a[0]}&from_lng=${a[1]}&to_lat=${e[0]}&to_lng=${e[1]}`);
+    path = r.routes[0].path;
+  } catch (err) { /* no route service: the map falls back to a straight line */ }
+  routeCache = { id: emergencyId, at: Date.now(), path };
+  return path;
+}
+
+async function renderTrack(t) {
   const d = t.dispatch;
   const idx = ORDER.indexOf(t.status);
   const cancelled = t.status === "cancelled";
@@ -244,14 +257,16 @@ function renderTrack(t) {
     `<p style="font-size:18px"><b>#${t.emergency_id}</b> ${esc(t.emergency_type)} ${badge(t.severity, "s" + t.severity)}</p>
      <p class="muted">${esc(t.address || "")}</p>${timeline}${live}`;
 
-  // Map: emergency pin, ambulance marker and the line between them.
-  tLayer.clearLayers();
+  // Map: emergency pin, ambulance marker and the road route between them.
   const e = [t.latitude, t.longitude];
-  L.marker(e, { icon: pinIcon() }).bindPopup("Emergency location").addTo(tLayer);
   const hasAmb = d && d.ambulance_lat != null && d.ambulance_lng != null && !cancelled;
   const a = hasAmb ? [d.ambulance_lat, d.ambulance_lng] : null;
+  const moving = hasAmb && ["assigned", "en_route"].includes(t.status);
+  const road = moving ? await roadPath(a, e, t.emergency_id) : null;   // fetch before drawing
+  tLayer.clearLayers();
+  L.marker(e, { icon: pinIcon() }).bindPopup("Emergency location").addTo(tLayer);
   if (hasAmb) {
-    L.polyline([a, e], { color: "#4F65C4", weight: 5, opacity: 0.85 }).addTo(tLayer);
+    L.polyline(road || [a, e], { color: "#4F65C4", weight: 5, opacity: 0.85 }).addTo(tLayer);
     L.marker(a, { icon: ambIcon() }).bindPopup("Ambulance " + esc(d.plate_number)).addTo(tLayer);
   }
   const key = t.emergency_id + ":" + (hasAmb ? "a" : "n");
@@ -269,9 +284,11 @@ function renderTrack(t) {
     <dt>Live</dt><dd class="orange">${liveText}</dd></dl>`;
 }
 
+
 load();
 setInterval(load, 10000);
 setInterval(() => { if (!document.getElementById("v-track").hidden) loadTrack(); }, 5000);
 </script>
 </body>
 </html>
+

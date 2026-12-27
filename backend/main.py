@@ -13,6 +13,8 @@ from routes import ambulances
 from routes.tracking import router as tracking_router
 from routes.profile import router as profile_router
 from routes.citizen_tracking import router as citizen_tracking_router
+from routes.routing import router as routing_router
+
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -42,7 +44,7 @@ app.include_router(ambulances.router)
 app.include_router(tracking_router)
 app.include_router(profile_router)
 app.include_router(citizen_tracking_router)
-
+app.include_router(routing_router)
 
 # Test route
 @app.get("/", include_in_schema=False)

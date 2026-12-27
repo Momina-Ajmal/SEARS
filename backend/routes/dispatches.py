@@ -6,6 +6,8 @@ from algorithms.priority_queue import EmergencyPriorityQueue
 from database import get_connection
 from services.dependencies import require_role
 from services.distance import get_distance_km, estimate_eta_minutes
+from services.ors import get_routes
+from services.traffic import traffic_factor
 
 router = APIRouter(prefix="/api/dispatches", tags=["Dispatches"])
 
@@ -76,6 +78,14 @@ def auto_dispatch(user=Depends(require_role("dispatcher", "admin"))):
 
         distance_km = round(best_distance, 2)
         eta = estimate_eta_minutes(distance_km)
+        route_source = "dijkstra"
+        routes = get_routes(float(best.current_lat), float(best.current_lng),
+                            emergency["latitude"], emergency["longitude"])
+        if routes:
+            distance_km = routes[0]["distance_km"]
+            eta = max(1, round(routes[0]["duration_min"] * traffic_factor()))
+            route_source = "openrouteservice"
+        
 
         # 4. Do all three changes together (one transaction)
         cursor.execute(
@@ -132,7 +142,7 @@ def auto_dispatch(user=Depends(require_role("dispatcher", "admin"))):
         },
         "distance_km": distance_km,
         "eta_minutes": eta,
-        "note": "Distance is a straight-line estimate for now",
+        "route_source": route_source,
     }
 
 
