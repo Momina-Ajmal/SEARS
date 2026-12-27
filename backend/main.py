@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
+from pathlib import Path
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from database import get_connection
 from routes.auth import router as auth_router
 from routes.admin import router as admin_router
@@ -11,6 +13,10 @@ from routes import ambulances
 from routes.tracking import router as tracking_router
 from routes.profile import router as profile_router
 from routes.citizen_tracking import router as citizen_tracking_router
+from routes.routing import router as routing_router
+
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
 # Create the SEARS application
 app = FastAPI(
@@ -38,15 +44,12 @@ app.include_router(ambulances.router)
 app.include_router(tracking_router)
 app.include_router(profile_router)
 app.include_router(citizen_tracking_router)
-
+app.include_router(routing_router)
 
 # Test route
-@app.get("/")
+@app.get("/", include_in_schema=False)
 def home():
-    return {
-        "message": "Welcome to SEARS!",
-        "status": "Backend is running successfully"
-    }
+    return RedirectResponse(url="/login.html")
 
 
 # Health-check route
@@ -67,3 +70,5 @@ def db_test():
     db_name = cursor.fetchone()[0]
     conn.close()
     return {"status": "Connected", "database": db_name}
+
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

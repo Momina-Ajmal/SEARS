@@ -1,5 +1,6 @@
 from algorithms.dijkstra import dijkstra
 from algorithms.graph import build_sample_graph, haversine_km
+from services.traffic import traffic_factor
 
 # The road network is built once, when the backend starts.
 _graph = build_sample_graph()
@@ -46,7 +47,8 @@ def get_distance_km(lat1, lng1, lat2, lng2):
     return road_km + start_gap + goal_gap
 
 
+
 def estimate_eta_minutes(distance_km, speed_kmh=40):
-    """Rough travel time. Replace later with real route time from ORS."""
-    minutes = round(distance_km / speed_kmh * 60)
+    """Rough travel time, adjusted for simulated rush-hour traffic."""
+    minutes = round(distance_km / speed_kmh * 60 * traffic_factor())
     return max(1, minutes)

@@ -1,6 +1,6 @@
 // Shared helpers for every SEARS page.
 // If Uvicorn runs on another address, change API_BASE only here.
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = location.port === "5500" ? "http://127.0.0.1:8000" : "";
 
 const HOME_PAGE = {
   citizen: "citizen.html",
