@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -54,7 +54,6 @@ initShell({
   nav: [
     { id: "job", label: "My current job", icon: "nav", title: "My current job", sub: "Your assignment and trip status." },
     { id: "location", label: "Share my location", icon: "pin", title: "Share my location", sub: "Let the dispatcher see where you are." },
-    { id: "history", label: "Trip history", icon: "clock", soon: true },
   ],
   onShow: (id) => { if (id === "job" && map) setTimeout(() => map.invalidateSize(), 60); },
 });
