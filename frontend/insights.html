@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEARS Analytics &amp; Insights</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .chart-box { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .chart-box h3 { font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+  .chart-box img { display: block; width: 100%; height: auto; border-radius: 10px; background: #fff; }
+  .chart-status { font-size: 13px; color: var(--muted); padding: 24px 12px; text-align: center; }
+  .pred-result { margin-top: 16px; padding: 16px; border-radius: 14px; background: var(--soft); color: var(--ink); }
+  .pred-values { display: flex; gap: 24px; flex-wrap: wrap; align-items: baseline; margin-bottom: 6px; }
+  .pred-values b { font-size: 26px; font-weight: 800; color: var(--brand); }
+  .check-row { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  .check-row input { width: 18px; height: 18px; margin: 0; }
+  .check-row label { margin: 0; cursor: pointer; }
+  .badge { display: inline-block; padding: 2px 11px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+  @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar matching the existing SEARS dashboards -->
+  <aside class="side" id="side">
+    <div>
+      <div class="brandrow">
+        <svg width="38" height="38" viewBox="0 0 44 44" role="img" aria-label="SEARS logo">
+          <rect width="44" height="44" rx="14" fill="#4F65C4"/>
+          <path d="M22 9v26" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+          <path d="M8 24h8l3-7 4 12 3-5h10" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>SEARS</span>
+      </div>
+      <nav aria-label="Insights navigation">
+        <a id="backLink" class="nav" style="text-decoration:none" href="login.html">Back to dashboard</a>
+        <a class="nav on" style="text-decoration:none" href="insights.html">Analytics &amp; Insights</a>
+      </nav>
+    </div>
+
+    <div class="user">
+      <div class="av" id="userAv">U</div>
+      <div>
+        <b id="userName">User</b><br>
+        <span id="userRole">Staff</span>
+      </div>
+      <button class="out" type="button" aria-label="Log out" title="Log out" onclick="logout()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>
+        </svg>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="bar">
+      <div class="row0">
+        <button class="menu soft" type="button" id="menuBtn" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 6h18M3 12h18M3 18h18"/>
+          </svg>
+        </button>
+        <div>
+          <h1>Analytics &amp; Insights</h1>
+          <p>Live database statistics alongside synthetic-data EDA charts and predictions.</p>
+        </div>
+      </div>
+      <div><button type="button" class="soft" id="refreshBtn">Refresh</button></div>
+    </header>
+
+    <div class="content">
+      <div id="summaryMsg" class="msg" role="alert"></div>
+
+      <!-- 1. Real database summary cards -->
+      <div class="stats">
+        <div class="stat st3"><p>Total emergencies (real DB)</p><b id="statTotal">-</b></div>
+        <div class="stat st4"><p>Peak emergency hour</p><b id="statPeak">-</b></div>
+        <div class="stat st2"><p>Avg response time</p><b id="statAvg">-</b></div>
+        <div class="stat st1"><p>Top emergency type</p><b id="statTopType" style="font-size:20px;line-height:1.3">-</b></div>
+      </div>
+
+      <!-- Breakdown tables + ML prediction form -->
+      <div class="cols">
+        <div class="card">
+          <h2>Database summary breakdown</h2>
+          <p class="sub">Computed directly from your real SEARS SQL database tables.</p>
+          <div class="cols2">
+            <div class="scroll">
+              <table>
+                <thead><tr><th>Emergency type</th><th>Count</th></tr></thead>
+                <tbody id="typeRows"><tr><td colspan="2" class="empty">Loading...</td></tr></tbody>
+              </table>
+            </div>
+            <div class="scroll">
+              <table>
+                <thead><tr><th>Severity</th><th>Count</th></tr></thead>
+                <tbody id="sevRows"><tr><td colspan="2" class="empty">Loading...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Response time & late-chance prediction form -->
+        <div class="card">
+          <h2>Response time predictor <span class="chip pending">trained on synthetic data</span></h2>
+          <p class="sub">Estimates travel minutes and risk of exceeding 15 minutes (trained on synthetic data).</p>
+
+          <form id="predictForm">
+            <div class="row">
+              <div>
+                <label for="distKm">Distance (km)</label>
+                <input id="distKm" type="number" step="0.1" min="0.1" max="100" value="5" required>
+              </div>
+              <div>
+                <label for="sevLevel">Severity (1-5)</label>
+                <select id="sevLevel">
+                  <option value="1">1 - Not urgent</option>
+                  <option value="2">2 - Minor</option>
+                  <option value="3" selected>3 - Serious</option>
+                  <option value="4">4 - Very serious</option>
+                  <option value="5">5 - Life threatening</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row">
+              <div>
+                <label for="hourInput">Hour of day (0-23)</label>
+                <input id="hourInput" type="number" min="0" max="23" value="18" required>
+              </div>
+              <div class="check-row">
+                <input id="isSunday" type="checkbox">
+                <label for="isSunday">Sunday (lighter traffic)</label>
+              </div>
+            </div>
+
+            <button class="wide" type="submit" id="predictBtn">Predict response time</button>
+          </form>
+
+          <div id="predictMsg" class="msg" role="alert"></div>
+          <div id="predictOut" class="pred-result" hidden>
+            <div class="pred-values">
+              <div><span class="muted">Estimated time:</span> <b id="predMinutes">-</b> min</div>
+              <div><span class="muted">Late chance (&gt;15 min):</span> <b id="predLate">-</b></div>
+            </div>
+            <p class="muted" id="predNote">Model trained on synthetic data</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Six EDA & evaluation charts (loaded via fetch + Bearer token) -->
+      <div class="card">
+        <h2>Exploratory analysis &amp; model evaluation <span class="chip pending">trained on synthetic data</span></h2>
+        <p class="sub">Generated from 1,985 cleaned synthetic emergency records (not real patient data).</p>
+        <div class="chart-grid" id="chartGrid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+  // Allow only dispatcher and admin users (redirect everyone else to login).
+  const token = localStorage.getItem("sears_token");
+  const role = localStorage.getItem("sears_role");
+  if (!token || !["dispatcher", "admin"].includes(role)) {
+    location.href = "login.html";
+    throw new Error("Dispatcher or admin login required");
+  }
+
+  // Fill sidebar user card and Back link using the signed-in role.
+  const userName = localStorage.getItem("sears_name") || "Staff";
+  document.getElementById("userName").textContent = userName;
+  document.getElementById("userAv").textContent = userName.slice(0, 2).toUpperCase() || "S";
+  document.getElementById("userRole").textContent = role === "admin" ? "Administrator" : "Dispatcher";
+  document.getElementById("backLink").href = HOME_PAGE[role] || "login.html";
+  document.getElementById("menuBtn").onclick = () => document.getElementById("side").classList.toggle("open");
+
+  const CHARTS = [
+    { key: "by_type", title: "Emergencies by type (synthetic data)" },
+    { key: "by_hour", title: "Emergencies by hour (synthetic data)" },
+    { key: "distance_vs_time", title: "Distance vs response time (synthetic data)" },
+    { key: "response_time", title: "Response time distribution (synthetic data)" },
+    { key: "correlation", title: "Correlation heatmap (synthetic data)" },
+    { key: "confusion_matrix", title: "Late-prediction confusion matrix (synthetic data)" },
+  ];
+
+  // Keep track of object URLs so we can release memory on refresh.
+  const activeObjectUrls = [];
+
+  function clearObjectUrls() {
+    while (activeObjectUrls.length) {
+      URL.revokeObjectURL(activeObjectUrls.pop());
+    }
+  }
+
+  // Load real database summary statistics.
+  async function loadSummary() {
+    clearFlash("summaryMsg");
+    try {
+      const s = await api("/api/analytics/summary");
+      document.getElementById("statTotal").textContent = s.total_emergencies;
+      document.getElementById("statPeak").textContent = s.peak_hour == null ? "N/A" : String(s.peak_hour).padStart(2, "0") + ":00";
+      document.getElementById("statAvg").textContent = s.average_response_minutes == null ? "N/A" : s.average_response_minutes + " min";
+
+      const types = Object.entries(s.by_type || {});
+      document.getElementById("statTopType").textContent = types.length ? types[0][0] : "None";
+      document.getElementById("typeRows").innerHTML = types.length
+        ? types.map(([name, count]) => `<tr><td>${esc(name)}</td><td><b>${esc(count)}</b></td></tr>`).join("")
+        : '<tr><td colspan="2" class="empty">No emergencies in database yet.</td></tr>';
+
+      const sevs = Object.entries(s.by_severity || {});
+      document.getElementById("sevRows").innerHTML = sevs.length
+        ? sevs.map(([lvl, count]) => `<tr><td>${badge("Level " + lvl, "s" + lvl)}</td><td><b>${esc(count)}</b></td></tr>`).join("")
+        : '<tr><td colspan="2" class="empty">No data yet.</td></tr>';
+    } catch (err) {
+      flash("summaryMsg", err.message, false);
+    }
+  }
+
+  // Chart endpoints require Authorization header, so fetch each PNG as a Blob -> object URL.
+  async function loadCharts() {
+    clearObjectUrls();
+    const grid = document.getElementById("chartGrid");
+    grid.innerHTML = CHARTS.map((c) => `
+      <div class="chart-box">
+        <h3>${esc(c.title)}</h3>
+        <div class="chart-status" id="status-${esc(c.key)}">Loading chart...</div>
+        <img id="img-${esc(c.key)}" alt="${esc(c.title)}" hidden>
+      </div>
+    `).join("");
+
+    await Promise.all(CHARTS.map(async (c) => {
+      const statusEl = document.getElementById("status-" + c.key);
+      const imgEl = document.getElementById("img-" + c.key);
+      try {
+        const res = await fetch(API_BASE + "/api/analytics/charts/" + c.key, {
+          headers: { Authorization: "Bearer " + token },
+        });
+        if (res.status === 401) {
+          logout();
+          return;
+        }
+        if (!res.ok) {
+          throw new Error("Could not load chart (" + res.status + ")");
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        activeObjectUrls.push(url);
+        imgEl.src = url;
+        imgEl.hidden = false;
+        statusEl.hidden = true;
+      } catch (err) {
+        statusEl.textContent = err.message;
+        statusEl.style.color = "#8A2A44";
+      }
+    }));
+  }
+
+  // Submit prediction request to /api/analytics/predict.
+  document.getElementById("predictForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearFlash("predictMsg");
+    const btn = document.getElementById("predictBtn");
+    btn.disabled = true;
+    btn.textContent = "Predicting...";
+
+    try {
+      const payload = {
+        distance_km: parseFloat(document.getElementById("distKm").value),
+        severity: parseInt(document.getElementById("sevLevel").value, 10),
+        hour: parseInt(document.getElementById("hourInput").value, 10),
+        is_sunday: document.getElementById("isSunday").checked,
+      };
+      const out = await api("/api/analytics/predict", "POST", payload);
+      document.getElementById("predMinutes").textContent = out.predicted_minutes;
+      document.getElementById("predLate").textContent = Math.round(out.chance_of_being_late * 100) + "%";
+      document.getElementById("predNote").textContent = (out.note || "Model trained on synthetic data") + " — trained on synthetic data.";
+      document.getElementById("predictOut").hidden = false;
+    } catch (err) {
+      document.getElementById("predictOut").hidden = true;
+      flash("predictMsg", err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Predict response time";
+    }
+  });
+
+  document.getElementById("refreshBtn").addEventListener("click", () => {
+    loadSummary();
+    loadCharts();
+  });
+
+  window.addEventListener("beforeunload", clearObjectUrls);
+
+  loadSummary();
+  loadCharts();
+</script>
+</body>
+</html>
