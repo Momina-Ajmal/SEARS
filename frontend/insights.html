@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEARS Analytics &amp; Insights</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  /* Scoped executive analytics styles harmonized with SEARS tokens */
+  .source-note {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--brand);
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .source-note b { color: var(--ink); }
+  .pill-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 99px;
+    white-space: nowrap;
+  }
+  .pill-live { background: var(--mint); color: var(--mint-ink); }
+  .pill-synth { background: var(--butter); color: var(--butter-ink); }
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .card-head .sub { margin-bottom: 0; }
+
+  /* Proportional bar lists for live DB breakdowns */
+  .bar-list { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+  .bar-item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 13px;
+    margin-bottom: 5px;
+  }
+  .bar-item-top span { font-weight: 600; color: var(--ink); }
+  .bar-item-top b { font-size: 13px; color: var(--muted); font-weight: 700; }
+  .bar-track {
+    height: 10px;
+    border-radius: 99px;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: var(--brand);
+    transition: width .45s ease;
+  }
+  .bar-fill.sev-5, .bar-fill.sev-4 { background: #D9627F; }
+  .bar-fill.sev-3 { background: #D99B26; }
+  .bar-fill.sev-2, .bar-fill.sev-1 { background: #2F9B76; }
+
+  /* Quick action cards on Overview */
+  .quick-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .quick-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 18px 20px;
+    cursor: pointer;
+    text-align: left;
+    color: var(--ink);
+    box-shadow: none;
+    transition: border-color .15s, transform .15s, box-shadow .15s;
+  }
+  .quick-card:hover {
+    border-color: var(--brand);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(79, 101, 196, .12);
+  }
+  .quick-card h3 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .quick-card p { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .quick-arrow {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: var(--soft);
+    color: var(--soft-ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+  }
+
+  /* Segmented tab control for curated chart views */
+  .seg-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .seg-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 5px;
+  }
+  .seg-btn {
+    background: transparent;
+    color: var(--muted);
+    font: 600 13px Manrope, sans-serif;
+    padding: 8px 15px;
+    border-radius: 10px;
+    box-shadow: none;
+  }
+  .seg-btn:hover { background: var(--bg); color: var(--ink); transform: none; box-shadow: none; }
+  .seg-btn.active { background: var(--soft); color: var(--soft-ink); font-weight: 700; }
+
+  /* Focused chart cards with takeaway notes and expand trigger */
+  .chart-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .chart-card { display: flex; flex-direction: column; margin-bottom: 0; }
+  .chart-media {
+    position: relative;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px;
+    min-height: 240px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .chart-media img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    cursor: zoom-in;
+  }
+  .chart-placeholder { font-size: 13px; color: var(--muted); text-align: center; padding: 28px 14px; }
+  .chart-note {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--bg);
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .chart-note b { color: var(--ink); }
+
+  /* Predictor layout & result gauge */
+  .pred-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+  .preset-btn {
+    background: var(--bg);
+    color: var(--ink);
+    font: 600 12px Manrope, sans-serif;
+    padding: 6px 12px;
+    border-radius: 99px;
+    border: 1px solid var(--line);
+    box-shadow: none;
+  }
+  .preset-btn:hover { background: var(--soft); color: var(--soft-ink); border-color: transparent; transform: none; box-shadow: none; }
+  .check-field { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
+  .check-field input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
+  .check-field label { margin: 0; font-size: 14px; color: var(--ink); cursor: pointer; }
+  .pred-empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .pred-hero {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 16px;
+  }
+  .pred-hero .big { font-size: 44px; font-weight: 800; line-height: 1; color: var(--brand); }
+  .pred-hero .unit { font-size: 16px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+  .risk-track { height: 12px; border-radius: 99px; background: var(--bg); overflow: hidden; margin: 8px 0 6px; }
+  .risk-fill { height: 100%; border-radius: 99px; transition: width .4s ease, background-color .3s ease; }
+  .risk-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .pred-summary {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--bg);
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .pred-summary b { color: var(--ink); }
+
+  /* Model benchmark mini-cards */
+  .metric-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .metric-tile {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .metric-tile span { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .metric-tile b { display: block; font-size: 22px; font-weight: 800; color: var(--ink); margin-top: 4px; }
+  .metric-tile small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* Lightbox modal for full-size chart inspection */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: rgba(23, 29, 48, .72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .lightbox-inner {
+    background: #fff;
+    border-radius: 18px;
+    max-width: 980px;
+    width: 100%;
+    padding: 18px 20px 20px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .28);
+  }
+  .lightbox-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .lightbox-head h3 { font-size: 16px; font-weight: 700; }
+  .lightbox img { display: block; width: 100%; max-height: 75vh; object-fit: contain; border-radius: 10px; }
+
+  @media (max-width: 1020px) {
+    .chart-pair, .pred-layout, .quick-links { grid-template-columns: 1fr; }
+    .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 520px) {
+    .metric-strip { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main id="views">
+
+  <!-- TAB 1: Executive overview (live database metrics) -->
+  <section class="view" id="v-overview">
+    <div class="source-note">
+      <div><b>Data transparency:</b> Summary KPIs below reflect your <b>live SEARS database</b>. Forecasting and trend charts use a <b>synthetic dataset</b> (1,985 cleaned records) because historical logs are not yet available.</div>
+      <div class="pill-group">
+        <span class="pill-tag pill-live">Live database</span>
+        <span class="pill-tag pill-synth">Synthetic models</span>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat st3"><p>Total emergencies</p><b id="statTotal">0</b></div>
+      <div class="stat st4"><p>Peak emergency hour</p><b id="statPeak">&mdash;</b></div>
+      <div class="stat st2"><p>Avg response time</p><b id="statAvg">&mdash;</b></div>
+      <div class="stat st1"><p>Top incident type</p><b id="statTopType" style="font-size:20px;line-height:1.25">&mdash;</b></div>
+    </div>
+
+    <div class="cols2">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Incidents by category</h2>
+            <p class="sub">Share of reported emergencies in the database.</p>
+          </div>
+          <span class="pill-tag pill-live">Live DB</span>
+        </div>
+        <div id="typeBars" class="bar-list"><p class="empty">Loading...</p></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Severity distribution</h2>
+            <p class="sub">Case volume across triage levels 1 (low) to 5 (critical).</p>
+          </div>
+          <span class="pill-tag pill-live">Live DB</span>
+        </div>
+        <div id="sevBars" class="bar-list"><p class="empty">Loading...</p></div>
+      </div>
+    </div>
+
+    <div class="quick-links">
+      <button type="button" class="quick-card" id="jumpPredict">
+        <div>
+          <h3>Response Time &amp; Delay Predictor</h3>
+          <p>Estimate travel minutes and delay risk (&gt;15 min) for any distance, severity, and hour.</p>
+        </div>
+        <span class="quick-arrow" aria-hidden="true">&rarr;</span>
+      </button>
+      <button type="button" class="quick-card" id="jumpTrends">
+        <div>
+          <h3>Explore Demand &amp; Response Trends</h3>
+          <p>Review hourly volume, response distributions, and model accuracy in focused views.</p>
+        </div>
+        <span class="quick-arrow" aria-hidden="true">&rarr;</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- TAB 2: Response time & late-risk predictor -->
+  <section class="view" id="v-predict">
+    <div class="pred-layout">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Trip parameters</h2>
+            <p class="sub">Enter dispatch conditions to estimate response time and delay risk.</p>
+          </div>
+          <span class="pill-tag pill-synth">Trained on synthetic data</span>
+        </div>
+
+        <p class="muted" style="font-size:12px;font-weight:600">Quick scenarios</p>
+        <div class="presets">
+          <button type="button" class="preset-btn" data-d="2" data-s="4" data-h="3" data-sun="0">Night &middot; 2 km</button>
+          <button type="button" class="preset-btn" data-d="5" data-s="3" data-h="13" data-sun="0">Lunch &middot; 5 km</button>
+          <button type="button" class="preset-btn" data-d="10" data-s="4" data-h="18" data-sun="0">Evening rush &middot; 10 km</button>
+          <button type="button" class="preset-btn" data-d="8" data-s="5" data-h="11" data-sun="1">Sunday &middot; 8 km</button>
+        </div>
+
+        <form id="predictForm">
+          <div class="row">
+            <div>
+              <label for="distKm">Route distance (km)</label>
+              <input id="distKm" type="number" step="0.1" min="0.1" max="100" value="5" required>
+            </div>
+            <div>
+              <label for="sevLevel">Triage severity</label>
+              <select id="sevLevel">
+                <option value="1">1 &mdash; Not urgent</option>
+                <option value="2">2 &mdash; Minor</option>
+                <option value="3" selected>3 &mdash; Serious</option>
+                <option value="4">4 &mdash; Very serious</option>
+                <option value="5">5 &mdash; Life threatening</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label for="hourInput">Hour of day (0&ndash;23)</label>
+              <input id="hourInput" type="number" min="0" max="23" value="18" required>
+            </div>
+            <div class="check-field">
+              <input id="isSunday" type="checkbox">
+              <label for="isSunday">Sunday (lighter traffic)</label>
+            </div>
+          </div>
+
+          <button class="wide" type="submit" id="predictBtn">Estimate response time</button>
+        </form>
+        <div id="predictMsg" class="msg" role="alert"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Forecast result</h2>
+            <p class="sub">15 minutes is our benchmark threshold for a delayed response.</p>
+          </div>
+          <span class="pill-tag pill-synth">Synthetic model</span>
+        </div>
+
+        <div id="predEmpty" class="pred-empty">
+          Run an estimate on the left (or pick a quick scenario) to see predicted arrival time and delay probability.
+        </div>
+
+        <div id="predResult" hidden>
+          <div class="pred-hero">
+            <div>
+              <span class="big" id="predMinutes">&mdash;</span><span class="unit">min</span>
+              <p class="muted" style="font-size:13px;margin-top:6px">Estimated response time</p>
+            </div>
+            <span id="predRiskChip" class="chip pending">Moderate risk</span>
+          </div>
+
+          <div>
+            <div class="bar-item-top">
+              <span>Chance of exceeding 15 minutes</span>
+              <b id="predLatePct">0%</b>
+            </div>
+            <div class="risk-track"><div class="risk-fill" id="predRiskBar" style="width:0%"></div></div>
+            <div class="risk-meta"><span>On time (0%)</span><span>Threshold</span><span>Delayed (100%)</span></div>
+          </div>
+
+          <div class="pred-summary" id="predSummaryText"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: Curated, focused visual analysis (no cluttered wall of 6 charts) -->
+  <section class="view" id="v-trends">
+    <div class="seg-wrap">
+      <div class="seg-tabs" role="tablist" aria-label="Analysis categories">
+        <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-group="demand">Demand &amp; Timing</button>
+        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-group="response">Response Performance</button>
+        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-group="model">Model Diagnostics</button>
+      </div>
+      <span class="pill-tag pill-synth">1,985 cleaned synthetic records &middot; Click any chart to expand</span>
+    </div>
+
+    <div id="modelMetrics" class="metric-strip" hidden>
+      <div class="metric-tile"><span>Regression error (MAE)</span><b>2.01 min</b><small>vs 5.58 min average guess</small></div>
+      <div class="metric-tile"><span>Regression fit (R&sup2;)</span><b>0.85</b><small>85% variance explained</small></div>
+      <div class="metric-tile"><span>Late-risk accuracy</span><b>89%</b><small>vs 55% baseline guess</small></div>
+      <div class="metric-tile"><span>Precision / Recall</span><b>88% / 87%</b><small>Late class (&gt;15 min)</small></div>
+    </div>
+
+    <div id="chartPair" class="chart-pair"></div>
+  </section>
+
+</main>
+
+<!-- Full-size chart lightbox -->
+<div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-labelledby="lbTitle" hidden>
+  <div class="lightbox-inner">
+    <div class="lightbox-head">
+      <h3 id="lbTitle">Chart preview</h3>
+      <button type="button" class="sm soft" id="lbClose" aria-label="Close chart preview">Close</button>
+    </div>
+    <img id="lbImg" alt="">
+  </div>
+</div>
+
+<script src="js/sears.js"></script>
+<script>
+  // Only dispatchers and administrators may access Analytics & Insights.
+  const token = localStorage.getItem("sears_token");
+  const role = localStorage.getItem("sears_role");
+  if (!token || !["dispatcher", "admin"].includes(role)) {
+    location.href = "login.html";
+    throw new Error("Dispatcher or administrator login required");
+  }
+
+  // Curated chart groups: show only 2 focused charts per view instead of all 6 at once.
+  const CHART_GROUPS = {
+    demand: [
+      {
+        key: "by_hour",
+        title: "Hourly emergency demand",
+        sub: "Call volume across the 24-hour cycle (synthetic data).",
+        note: "<b>Takeaway:</b> Volume builds sharply during morning (08:00&ndash;09:00) and evening (17:00&ndash;19:00) peaks, peaking at <b>18:00</b>. Staffing should follow these windows.",
+      },
+      {
+        key: "by_type",
+        title: "Incidents by emergency type",
+        sub: "Category counts after text cleaning (synthetic data).",
+        note: "<b>Takeaway:</b> Categories are nearly balanced across the prototype dataset, with <b>Road accident (336)</b> highest after standardizing inconsistent label casing.",
+      },
+    ],
+    response: [
+      {
+        key: "distance_vs_time",
+        title: "Distance vs. response time",
+        sub: "Trip length compared with arrival minutes, split by rush hour.",
+        note: "<b>Takeaway:</b> Strong positive relationship (<b>r = 0.88</b>). Rush-hour trips consistently take longer. The vertical band near 6 km comes from median-imputing missing distances.",
+      },
+      {
+        key: "response_time",
+        title: "Response time distribution",
+        sub: "Spread of total response duration in minutes (synthetic data).",
+        note: "<b>Takeaway:</b> Most responses finish between <b>6 and 21 minutes</b>, with a mean of <b>14.3 min</b> and median of <b>13.8 min</b>.",
+      },
+    ],
+    model: [
+      {
+        key: "confusion_matrix",
+        title: "Late-response confusion matrix",
+        sub: "Test-set predictions (20% holdout) for exceeding 15 minutes.",
+        note: "<b>Takeaway:</b> Correctly classified <b>196 on-time</b> and <b>157 late</b> cases (21 false alarms, 23 missed late trips) on the synthetic holdout split.",
+      },
+      {
+        key: "correlation",
+        title: "Feature correlation matrix",
+        sub: "Pairwise correlation across numeric input features.",
+        note: "<b>Takeaway:</b> <b>distance_km (0.88)</b> and <b>is_rush (0.23)</b> drive response time. <b>severity (0.00)</b> is uncorrelated because the synthetic generator does not scale speed by severity.",
+      },
+    ],
+  };
+
+  // Cache authenticated chart blob URLs so switching tabs is instant.
+  const chartUrlCache = new Map();
+  let activeGroup = "demand";
+
+  const shell = initShell({
+    roleLabel: role === "admin" ? "Administrator" : "Dispatcher",
+    analyticsLink: false,
+    nav: [
+      { id: "overview", label: "Overview", icon: "chart", title: "Analytics & Insights", sub: "Live operational summary and synthetic-data forecasting tools." },
+      { id: "predict", label: "ETA Predictor", icon: "sliders", title: "Response Time Predictor", sub: "Estimate arrival duration and delay risk (trained on synthetic data)." },
+      { id: "trends", label: "Trend Analysis", icon: "activity", title: "Trend Analysis", sub: "Focused visual insights from cleaned synthetic emergency records." },
+      { id: "back", label: role === "admin" ? "Admin dashboard" : "Dispatch dashboard", icon: "back", href: HOME_PAGE[role] || "login.html" },
+    ],
+    action: { label: "Refresh summary", onClick: loadSummary },
+    onShow(id) {
+      if (id === "trends") renderChartGroup(activeGroup);
+    },
+  });
+
+  // Render clean proportional bar lists for live database metrics.
+  function renderBars(containerId, entries, maxVal, isSeverity) {
+    const el = document.getElementById(containerId);
+    if (!entries.length) {
+      el.innerHTML = '<p class="empty">No emergency records in the database yet.</p>';
+      return;
+    }
+    const total = entries.reduce((sum, [, count]) => sum + Number(count), 0) || 1;
+    el.innerHTML = entries.map(([label, count]) => {
+      const pct = Math.max(4, Math.round((Number(count) / maxVal) * 100));
+      const share = Math.round((Number(count) / total) * 100);
+      const displayLabel = isSeverity ? "Severity level " + label : label;
+      const fillClass = isSeverity ? "bar-fill sev-" + esc(label) : "bar-fill";
+      return `<div>
+        <div class="bar-item-top">
+          <span>${esc(displayLabel)}</span>
+          <b>${esc(count)} (${share}%)</b>
+        </div>
+        <div class="bar-track"><div class="${fillClass}" style="width:${pct}%"></div></div>
+      </div>`;
+    }).join("");
+  }
+
+  // Fetch real database statistics from /api/analytics/summary.
+  async function loadSummary() {
+    try {
+      const s = await api("/api/analytics/summary");
+      countUp(document.getElementById("statTotal"), s.total_emergencies);
+      document.getElementById("statPeak").textContent =
+        s.peak_hour == null ? "—" : String(s.peak_hour).padStart(2, "0") + ":00";
+      document.getElementById("statAvg").textContent =
+        s.average_response_minutes == null ? "—" : s.average_response_minutes + " min";
+
+      const types = Object.entries(s.by_type || {});
+      document.getElementById("statTopType").textContent = types.length ? types[0][0] : "None";
+      const maxType = types.length ? Math.max(...types.map(([, c]) => Number(c))) : 1;
+      renderBars("typeBars", types, maxType, false);
+
+      const sevs = Object.entries(s.by_severity || {});
+      const maxSev = sevs.length ? Math.max(...sevs.map(([, c]) => Number(c))) : 1;
+      renderBars("sevBars", sevs, maxSev, true);
+    } catch (err) {
+      toast(err.message, false);
+    }
+  }
+
+  // Fetch one protected chart PNG using Bearer token and cache its object URL.
+  async function fetchChartUrl(key) {
+    if (chartUrlCache.has(key)) return chartUrlCache.get(key);
+    const res = await fetch(API_BASE + "/api/analytics/charts/" + key, {
+      headers: { Authorization: "Bearer " + token },
+    });
+    if (res.status === 401) { logout(); throw new Error("Session expired"); }
+    if (!res.ok) throw new Error("Could not load chart (" + res.status + ")");
+    const url = URL.createObjectURL(await res.blob());
+    chartUrlCache.set(key, url);
+    return url;
+  }
+
+  async function renderChartGroup(groupKey) {
+    activeGroup = groupKey;
+    document.querySelectorAll(".seg-btn").forEach((btn) => {
+      const on = btn.dataset.group === groupKey;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", String(on));
+    });
+    document.getElementById("modelMetrics").hidden = groupKey !== "model";
+
+    const items = CHART_GROUPS[groupKey] || [];
+    const wrap = document.getElementById("chartPair");
+    wrap.innerHTML = items.map((c) => `
+      <article class="card chart-card">
+        <div class="card-head">
+          <div>
+            <h2>${esc(c.title)}</h2>
+            <p class="sub">${esc(c.sub)}</p>
+          </div>
+          <button type="button" class="sm soft" data-zoom="${esc(c.key)}" data-title="${esc(c.title)}" hidden>Expand</button>
+        </div>
+        <div class="chart-media">
+          <div class="chart-placeholder" id="ph-${esc(c.key)}">Loading visual...</div>
+          <img id="img-${esc(c.key)}" alt="${esc(c.title)}" hidden>
+        </div>
+        <div class="chart-note">${c.note}</div>
+      </article>
+    `).join("");
+
+    await Promise.all(items.map(async (c) => {
+      const ph = document.getElementById("ph-" + c.key);
+      const img = document.getElementById("img-" + c.key);
+      const zoomBtn = wrap.querySelector(`button[data-zoom="${c.key}"]`);
+      try {
+        const url = await fetchChartUrl(c.key);
+        if (activeGroup !== groupKey || !img) return;
+        img.src = url;
+        img.hidden = false;
+        ph.hidden = true;
+        if (zoomBtn) zoomBtn.hidden = false;
+        img.onclick = () => openLightbox(url, c.title);
+      } catch (err) {
+        if (ph) { ph.textContent = err.message; ph.style.color = "var(--blush-ink)"; }
+      }
+    }));
+  }
+
+  function openLightbox(url, title) {
+    document.getElementById("lbTitle").textContent = title;
+    document.getElementById("lbImg").src = url;
+    document.getElementById("lbImg").alt = title;
+    document.getElementById("lightbox").hidden = false;
+  }
+
+  function closeLightbox() {
+    document.getElementById("lightbox").hidden = true;
+  }
+
+  document.getElementById("lbClose").onclick = closeLightbox;
+  document.getElementById("lightbox").addEventListener("click", (e) => {
+    if (e.target.id === "lightbox") closeLightbox();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeLightbox();
+  });
+
+  document.getElementById("chartPair").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-zoom]");
+    if (!btn) return;
+    const url = chartUrlCache.get(btn.dataset.zoom);
+    if (url) openLightbox(url, btn.dataset.title);
+  });
+
+  document.querySelector(".seg-tabs").addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (btn) renderChartGroup(btn.dataset.group);
+  });
+
+  // Quick links from Overview
+  document.getElementById("jumpPredict").onclick = () => shell.go("predict");
+  document.getElementById("jumpTrends").onclick = () => shell.go("trends");
+
+  // Scenario presets fill and submit the predictor form
+  async function runPrediction() {
+    clearFlash("predictMsg");
+    const btn = document.getElementById("predictBtn");
+    btn.disabled = true;
+    btn.textContent = "Estimating...";
+    try {
+      const hour = parseInt(document.getElementById("hourInput").value, 10);
+      const dist = parseFloat(document.getElementById("distKm").value);
+      const isSunday = document.getElementById("isSunday").checked;
+      const out = await api("/api/analytics/predict", "POST", {
+        distance_km: dist,
+        severity: parseInt(document.getElementById("sevLevel").value, 10),
+        hour,
+        is_sunday: isSunday,
+      });
+
+      const pct = Math.round(out.chance_of_being_late * 100);
+      const chip = document.getElementById("predRiskChip");
+      const bar = document.getElementById("predRiskBar");
+      if (pct >= 65) {
+        chip.className = "chip s5"; chip.textContent = "High delay risk";
+        bar.style.background = "#D9627F";
+      } else if (pct >= 30) {
+        chip.className = "chip pending"; chip.textContent = "Moderate risk";
+        bar.style.background = "#D99B26";
+      } else {
+        chip.className = "chip available"; chip.textContent = "Likely on time";
+        bar.style.background = "#2F9B76";
+      }
+
+      document.getElementById("predMinutes").textContent = out.predicted_minutes;
+      document.getElementById("predLatePct").textContent = pct + "%";
+      bar.style.width = Math.max(4, pct) + "%";
+
+      const period = isSunday ? "Sunday" : ([8, 9, 10, 17, 18, 19, 20].includes(hour) ? "rush hour" : "off-peak");
+      document.getElementById("predSummaryText").innerHTML =
+        `For a <b>${esc(dist)} km</b> trip at <b>${String(hour).padStart(2, "0")}:00</b> (${esc(period)}), ` +
+        `the model estimates <b>${esc(out.predicted_minutes)} min</b> with a <b>${pct}%</b> chance of exceeding 15 minutes. ` +
+        `<i>${esc(out.note || "Model trained on synthetic data")}.</i>`;
+
+      document.getElementById("predEmpty").hidden = true;
+      document.getElementById("predResult").hidden = false;
+    } catch (err) {
+      flash("predictMsg", err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Estimate response time";
+    }
+  }
+
+  document.getElementById("predictForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    runPrediction();
+  });
+
+  document.querySelector(".presets").addEventListener("click", (e) => {
+    const b = e.target.closest(".preset-btn");
+    if (!b) return;
+    document.getElementById("distKm").value = b.dataset.d;
+    document.getElementById("sevLevel").value = b.dataset.s;
+    document.getElementById("hourInput").value = b.dataset.h;
+    document.getElementById("isSunday").checked = b.dataset.sun === "1";
+    runPrediction();
+  });
+
+  window.addEventListener("beforeunload", () => {
+    chartUrlCache.forEach((url) => URL.revokeObjectURL(url));
+    chartUrlCache.clear();
+  });
+
+  loadSummary();
+</script>
+</body>
+</html>

@@ -123,6 +123,9 @@ const ICONS = {
   logout: '<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>',
   menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
   user: '<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  chart: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
 };
 function icon(name) {
   return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
@@ -150,9 +153,15 @@ document.querySelectorAll("[data-logo]").forEach((el) => { el.innerHTML = logoLo
 function initShell(cfg) {
   const views = document.getElementById("views");
   const name = localStorage.getItem("sears_name") || "";
-  const allNav = cfg.profile === false ? cfg.nav : cfg.nav.concat([PROFILE_NAV]);
-  const navHtml = allNav.map((n) =>
-    `<button class="nav" data-nav="${n.id}"${n.soon ? ' data-soon="1"' : ""}>${icon(n.icon)}<span>${esc(n.label)}</span>${n.soon ? '<span class="tag">Soon</span>' : ""}</button>`).join("");
+  const role = localStorage.getItem("sears_role");
+  const baseNav = (cfg.analyticsLink !== false && ["admin", "dispatcher"].includes(role))
+    ? cfg.nav.concat([{ id: "analytics", label: "Analytics", icon: "chart", href: "insights.html" }])
+    : cfg.nav;
+  const allNav = cfg.profile === false ? baseNav : baseNav.concat([PROFILE_NAV]);
+  const navHtml = allNav.map((n) => {
+    const attrs = n.soon ? ' data-soon="1"' : (n.href ? ` data-href="${esc(n.href)}"` : "");
+    return `<button class="nav" data-nav="${esc(n.id)}"${attrs}>${icon(n.icon)}<span>${esc(n.label)}</span>${n.soon ? '<span class="tag">Soon</span>' : ""}</button>`;
+  }).join("");
 
   const app = document.createElement("div");
   app.className = "app";
@@ -197,12 +206,13 @@ function initShell(cfg) {
     if (!b) return;
     document.getElementById("side").classList.remove("open");
     if (b.dataset.soon) return toast("This feature is coming soon.");
+    if (b.dataset.href) { location.href = b.dataset.href; return; }
     go(b.dataset.nav);
   });
   document.getElementById("menu").onclick = () => document.getElementById("side").classList.toggle("open");
   if (cfg.action) document.getElementById("actbtn").onclick = cfg.action.onClick;
 
-  show(allNav.find((n) => !n.soon).id);
+  show(allNav.find((n) => !n.soon && !n.href).id);
   return { go, show };
 }
 
